@@ -1680,7 +1680,7 @@ public class RunSession
 		{
 			checkMissing(now);
 		}
-		shortestPath.setTarget(timing ? walkTarget(stops.get(stopIndex)) : null);
+		showLine(timing ? stops.get(stopIndex) : null);
 		bankTab.setAttention(banking && !vaultStep && !bankTab.isTabOpen());
 		vaultCounts = seedVault.isOpen() ? openVaultCounts() : Collections.emptyList();
 		// At a bank visit with the bank open: the seeds and saplings the next part plants, still to take or to put back
@@ -1807,6 +1807,29 @@ public class RunSession
 		// The patch, or the tool leprechaun or compost bin for their steps
 		final WorldPoint point = patches.stepPoint();
 		return navigator.farFrom(point) ? point : null;
+	}
+
+	/**
+	 * A line for every step: the walk where there's one, otherwise (a teleport, a ride) the whole way to the bank or the
+	 * patch, by the kind of travel the step says.
+	 */
+	private void showLine(RouteStop stop)
+	{
+		final WorldPoint walk = stop != null ? walkTarget(stop) : null;
+		if (stop == null || walk != null || !banking && navigator.isArrived())
+		{
+			shortestPath.setTarget(walk);
+			return;
+		}
+		if (banking)
+		{
+			final BankStop bank = activeBank();
+			final boolean atBank = bank == null || bankTab.isBankOpen();
+			shortestPath.setTarget(atBank ? null : bankPoint(bank.getBankLocation()), ShortestPathBridge.ANY_WAY);
+			return;
+		}
+		shortestPath.setTarget(navigator.nearestPatch(patchesAt(plan, stop.getLocation())),
+			navigator.isTeleported() ? ShortestPathBridge.ANY_WAY : ShortestPathBridge.waysFor(stop));
 	}
 
 	/**

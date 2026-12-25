@@ -589,4 +589,50 @@ public class SupplyCalculatorTest
 		assertEquals(EnumSet.of(TravelItem.ARDOUGNE_CLOAK),
 			SupplyCalculator.toWear(used, Outfit.NONE, wornAndBank(new HashMap<>(), bank)));
 	}
+
+	private static Holdings pouch(int dust, int laws, Map<Integer, Integer> inventory)
+	{
+		final Map<Holdings.Source, Map<Integer, Integer>> items = new EnumMap<>(Holdings.Source.class);
+		items.put(Holdings.Source.BANK, Collections.singletonMap(ItemID.STAFF_OF_AIR, 1));
+		items.put(Holdings.Source.INVENTORY, inventory);
+		final Map<Integer, Integer> runes = new HashMap<>();
+		runes.put(ItemID.DUSTRUNE, dust);
+		runes.put(ItemID.LAWRUNE, laws);
+		return new Holdings(items, runes, Collections.emptySet(), true, false);
+	}
+
+	@Test
+	public void aStaffIsOnlyForRunesTheRunePouchLacks()
+	{
+		final Map<Rune, Integer> need = new EnumMap<>(Rune.class);
+		need.put(Rune.AIR, 5);
+		need.put(Rune.LAW, 1);
+		assertTrue(SupplyCalculator.notInPouch(need, pouch(5, 1, Collections.emptyMap())).isEmpty());
+		assertEquals(EnumSet.of(Rune.AIR), SupplyCalculator.notInPouch(need, pouch(4, 1, Collections.emptyMap())).keySet());
+		assertEquals(EnumSet.of(Rune.LAW), SupplyCalculator.notInPouch(need, pouch(5, 0, Collections.emptyMap())).keySet());
+		// Loose runes take slots, which a worn staff frees
+		assertEquals(EnumSet.of(Rune.AIR),
+			SupplyCalculator.notInPouch(need, pouch(0, 1, Collections.singletonMap(ItemID.AIRRUNE, 50))).keySet());
+		// A fire rune short for one cast doesn't bring back the staff of air
+		need.put(Rune.FIRE, 1);
+		final Holdings dust = pouch(5, 1, Collections.emptyMap());
+		assertTrue(SupplyCalculator.runeItems(SupplyCalculator.notInPouch(need, dust), dust).isEmpty());
+	}
+
+	@Test
+	public void compostAtTheToolLeprechaunTakesOneSlot()
+	{
+		final Map<Compost, Integer> compost = new EnumMap<>(Compost.class);
+		compost.put(Compost.ULTRACOMPOST, 7);
+		final int[] stored = {0, 3, 7, 200};
+		final int[] slots = {7, 5, 1, 1};
+		for (int i = 0; i < stored.length; i++)
+		{
+			final Map<Holdings.Source, Map<Integer, Integer>> items = new EnumMap<>(Holdings.Source.class);
+			items.put(Holdings.Source.LEPRECHAUN, Collections.singletonMap(ItemID.BUCKET_ULTRACOMPOST, stored[i]));
+			final Holdings holdings = new Holdings(items, Collections.emptyMap(), Collections.emptySet(), true, false);
+			assertEquals(slots[i], SupplyCalculator.compostLines(compost, holdings, holdings.carriedOnly(),
+				new ArrayList<>()).get(0).getSlots());
+		}
+	}
 }

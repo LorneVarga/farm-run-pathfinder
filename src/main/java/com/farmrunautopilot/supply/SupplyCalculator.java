@@ -480,7 +480,15 @@ public final class SupplyCalculator
 			extras.add(new Wearable(Wearable.FAIRY_RING_STAFF, TravelItem.WearSlot.WEAPON, Wearable.NEEDED, 0,
 				wornAny(holdings, SupplyItems.FAIRY_RING_STAFFS)));
 		}
-		extras.addAll(runeItems(runeNeed, holdings));
+		// No staff or tome for runes the rune pouch already holds: loose runes take slots a staff frees, those don't
+		final Map<Rune, Integer> loose = notInPouch(runeNeed, holdings);
+		// One type of loose rune takes the slot the secateurs would if a staff took theirs: same slots, one item fewer
+		final boolean staffSavesNothing = secateursWanted && holdings.countAny(SupplyItems.MAGIC_SECATEURS) > 0
+			&& loose.size() == 1 && loose.entrySet().stream().allMatch(e -> holdings.count(e.getKey().getItemId()) >= e.getValue());
+		if (!staffSavesNothing)
+		{
+			extras.addAll(runeItems(loose, holdings));
+		}
 		if (secateursWanted)
 		{
 			// Their bonus works from the inventory, so they come last
@@ -1464,6 +1472,22 @@ public final class SupplyCalculator
 		return result;
 	}
 
+	/** The runes needed that the rune pouch alone, combination runes included, has too few of. */
+	static Map<Rune, Integer> notInPouch(Map<Rune, Integer> need, Holdings holdings)
+	{
+		final Holdings pouch = new Holdings(Collections.emptyMap(), holdings.getRunePouch(), Collections.emptySet(), true, false);
+		final RuneAllocation inPouch = allocateRunes(need, EnumSet.noneOf(Rune.class), pouch);
+		final Map<Rune, Integer> left = new EnumMap<>(Rune.class);
+		need.forEach((rune, n) ->
+		{
+			if (inPouch.have.get(rune) < n)
+			{
+				left.put(rune, n);
+			}
+		});
+		return left;
+	}
+
 	private static RuneAllocation allocateRunes(Map<Rune, Integer> need, Set<Rune> infinite, Holdings holdings)
 	{
 		final RuneAllocation result = new RuneAllocation();
@@ -1656,8 +1680,19 @@ public final class SupplyCalculator
 		final boolean emptyBucket = holdings.count(ItemID.BOTTOMLESS_COMPOST_BUCKET) > 0;
 		buckets.forEach((c, n) -> lines.add(changeIn(line(SupplyLine.Group.TOOLS, c.getDisplayName(), n, holdings,
 			carried, emptyBucket ? "Fill your bottomless compost bucket with " + c.getDisplayName().toLowerCase()
-				+ " to use it instead" : null, n, c.getItemId()).usedUp(), COMPOST_TYPE)));
+				+ " to use it instead" : null, compostSlots(n, c, holdings, carried), c.getItemId()).usedUp(), COMPOST_TYPE)));
 		return lines;
+	}
+
+	/**
+	 * Buckets the tool leprechaun holds are taken out at each patch and used there, so all of those together need one
+	 * slot, not one each.
+	 */
+	private static int compostSlots(int need, Compost compost, Holdings holdings, Holdings carried)
+	{
+		final int stored = holdings.in(Holdings.Source.LEPRECHAUN).getOrDefault(compost.getItemId(), 0);
+		final int fromBank = Math.max(0, need - stored);
+		return Math.min(need, Math.max(fromBank, Math.min(need, carried.count(compost.getItemId()))) + (stored > 0 ? 1 : 0));
 	}
 
 	private static SupplyLine changeIn(SupplyLine line, String where)

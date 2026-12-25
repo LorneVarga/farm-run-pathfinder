@@ -5,6 +5,10 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import net.runelite.api.coords.WorldPoint;
+import com.farmrunautopilot.data.Location;
+import com.farmrunautopilot.data.travel.TravelMethod;
+import com.farmrunautopilot.route.Departure;
+import com.farmrunautopilot.route.RouteStop;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -16,8 +20,9 @@ import org.junit.Test;
  */
 public class ShortestPathBridgeTest
 {
-	/** Shortest Path's transport and bank config keys at commit 7e81a40 (ShortestPathConfig keyName). */
+	/** Shortest Path's transport, bank and hint config keys at commit ede6ea3 (config-items.tsv). */
 	private static final Set<String> KNOWN_KEYS = new HashSet<>(Arrays.asList(
+		"teleportationItemsEnabled", "useTeleportationTablets", "useSpellbookSwap", "showTransportInfo",
 		"highlightBankPickupItems", "highlightInventoryItems", "highlightSpellbookSpells", "includeBankPath",
 		"showBankPickupInfo", "useAgilityShortcuts", "useBoats", "useCanoes", "useCharterShips", "useFairyRings",
 		"useGnomeGliders", "useGrappleShortcuts", "useHotAirBalloons", "useMagicCarpets", "useMagicMushtrees",
@@ -38,6 +43,32 @@ public class ShortestPathBridgeTest
 		{
 			assertTrue(key, KNOWN_KEYS.contains(key));
 		}
+	}
+
+	@Test
+	public void theLineBeforeATeleportUsesOnlyTheStepsKindOfTravel()
+	{
+		final Map<String, Object> spell = ShortestPathBridge.waysFor(stop(TravelMethod.CAMELOT_TELEPORT, Departure.DIRECT));
+		assertEquals(true, spell.get("useTeleportationSpells"));
+		assertEquals("Inventory", spell.get("useTeleportationItems"));
+		assertEquals(false, spell.get("useSpiritTrees"));
+		final Map<String, Object> cloak = ShortestPathBridge.waysFor(stop(TravelMethod.ARDOUGNE_CLOAK_FARM, Departure.DIRECT));
+		assertEquals(false, cloak.get("useTeleportationSpells"));
+		assertEquals("Inventory", cloak.get("useTeleportationItems"));
+		// Several hops, or no method of the plugin's: any way, but never by a bank
+		final Map<String, Object> atlas = ShortestPathBridge.waysFor(stop(null, Departure.ATLAS));
+		assertEquals(ShortestPathBridge.ANY_WAY, atlas);
+		assertEquals(false, atlas.get("includeBankPath"));
+		for (Map<String, Object> ways : Arrays.asList(spell, cloak, atlas))
+		{
+			assertTrue(KNOWN_KEYS.containsAll(ways.keySet()));
+			assertTrue(TELEPORTATION_ITEMS.contains(ways.get("useTeleportationItems")));
+		}
+	}
+
+	private static RouteStop stop(TravelMethod method, Departure departure)
+	{
+		return new RouteStop(Location.CATHERBY, method, departure, 10, false);
 	}
 
 	@Test

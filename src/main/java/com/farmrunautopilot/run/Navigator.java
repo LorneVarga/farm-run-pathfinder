@@ -284,6 +284,13 @@ class Navigator
 		return ordered.isEmpty() ? null : scene.locationOf(ordered.get(0));
 	}
 
+	/** The nearest of the stop's patches, for the line while still to travel there. */
+	WorldPoint nearestPatch(List<Patch> here)
+	{
+		final List<Patch> ordered = nearestFirst(here, null);
+		return ordered.isEmpty() ? null : scene.locationOf(ordered.get(0));
+	}
+
 	/** The NPC to outline while travelling (Renu before a Renu flight, a journey step's NPC), or null. */
 	String travelNpc(RouteStop stop)
 	{

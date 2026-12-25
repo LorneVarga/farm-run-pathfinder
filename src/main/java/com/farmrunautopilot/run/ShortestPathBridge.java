@@ -1,6 +1,9 @@
 package com.farmrunautopilot.run;
 
 import com.farmrunautopilot.FarmRunAutopilotConfig;
+import com.farmrunautopilot.data.travel.TravelMethod;
+import com.farmrunautopilot.route.Departure;
+import com.farmrunautopilot.route.RouteStop;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -40,7 +43,8 @@ public class ShortestPathBridge
 		// names checked against Shortest Path's ShortestPathConfig on 2026-10-11 and again at commit 7e81a40 (2026-10-13,
 		// ShortestPathBridgeTest pins the list).
 		config.put("useTeleportationItems", "None");
-		for (String key : new String[]{"useTeleportationSpells", "useTeleportationSpellsHome", "useFairyRings",
+		for (String key : new String[]{"teleportationItemsEnabled", "useTeleportationTablets", "useSpellbookSwap",
+			"useTeleportationSpells", "useTeleportationSpellsHome", "useFairyRings",
 			"useSpiritTrees", "useGnomeGliders", "useQuetzals", "useBoats", "useCanoes", "useCharterShips", "useShips",
 			"useHotAirBalloons", "useMagicCarpets", "useMagicMushtrees", "useMinecarts", "useSeasonalTransports",
 			"useTeleportationLevers", "useTeleportationMinigames", "useTeleportationPortals", "useWildernessObelisks",
@@ -54,10 +58,32 @@ public class ShortestPathBridge
 		WALK_ONLY = Collections.unmodifiableMap(config);
 	}
 
+	/**
+	 * Every way to travel, with teleport items only from what's carried, so a line never sends the player to a bank: for
+	 * a leg with several hops, which no single way covers.
+	 */
+	static final Map<String, Object> ANY_WAY;
+
+	static
+	{
+		final Map<String, Object> config = new HashMap<>();
+		config.put("useTeleportationItems", "Inventory");
+		config.put("teleportationItemsEnabled", true);
+		config.put("useTeleportationTablets", true);
+		config.put("useTeleportationSpells", true);
+		config.put("useTeleportationSpellsHome", false);
+		config.put("useTeleportationMinigames", false);
+		config.put("includeBankPath", false);
+		showWhatToClick(config);
+		ANY_WAY = Collections.unmodifiableMap(config);
+	}
+
 	private final EventBus eventBus;
 	private final FarmRunAutopilotConfig config;
 	private final PluginManager pluginManager;
 	private WorldPoint target;
+	/** The ways to travel the drawn line may use. */
+	private Map<String, Object> targetWays;
 	/** The player was carried somewhere: the next target is sent even if it's the same one. */
 	private boolean sendAgain;
 
@@ -89,26 +115,94 @@ public class ShortestPathBridge
 		return false;
 	}
 
+	private static void showWhatToClick(Map<String, Object> config)
+	{
+		config.put("showTransportInfo", true);
+		config.put("highlightInventoryItems", true);
+		config.put("highlightSpellbookSpells", true);
+	}
+
 	/**
-	 * Draw the walk to {@code point}, or clear it for null. Only sends a message when the target changes, or once after the
+	 * The ways to travel for the line of a leg not travelled yet: only the kind the step says to take, so the line and
+	 * the step agree. Teleport items come from what's carried.
+	 */
+	static Map<String, Object> waysFor(RouteStop stop)
+	{
+		final TravelMethod method = stop.getMethod();
+		if (stop.getDeparture().isViaHouse() || stop.getDeparture().isByTree() || stop.getAtlas() != null || method == null)
+		{
+			return ANY_WAY;
+		}
+		final Map<String, Object> ways = new HashMap<>(WALK_ONLY);
+		showWhatToClick(ways);
+		switch (method.getKind())
+		{
+			case SPELL:
+				ways.put("useTeleportationSpells", true);
+				withCarriedItems(ways);
+				break;
+			case FAIRY_RING:
+				ways.put("useFairyRings", true);
+				if (stop.getDeparture() != Departure.FAIRY_RING_NEARBY)
+				{
+					withCarriedItems(ways);
+				}
+				break;
+			case SPIRIT_TREE:
+				ways.put("useSpiritTrees", true);
+				break;
+			case QUETZAL:
+				ways.put("useQuetzals", true);
+				if (stop.getDeparture() != Departure.RENU)
+				{
+					withCarriedItems(ways);
+				}
+				break;
+			case BALLOON:
+				ways.put("useHotAirBalloons", true);
+				break;
+			case HOUSE_PORTAL:
+				return ANY_WAY;
+			default:
+				withCarriedItems(ways);
+		}
+		return Collections.unmodifiableMap(ways);
+	}
+
+	private static void withCarriedItems(Map<String, Object> ways)
+	{
+		ways.put("useTeleportationItems", "Inventory");
+		ways.put("teleportationItemsEnabled", true);
+		ways.put("useTeleportationTablets", true);
+	}
+
+	/** Draw the walk to {@code point}: no teleports or rides. */
+	public void setTarget(WorldPoint point)
+	{
+		setTarget(point, WALK_ONLY);
+	}
+
+	/**
+	 * Draw the way to {@code point}, or clear it for null. Only sends a message when the target changes, or once after the
 	 * player was carried somewhere.
 	 */
-	public void setTarget(WorldPoint point)
+	public void setTarget(WorldPoint point, Map<String, Object> ways)
 	{
 		if (point == null || !config.shortestPathLines())
 		{
 			clear();
 			return;
 		}
-		if (!sends(point, target, sendAgain))
+		if (!sends(point, target, sendAgain || !ways.equals(targetWays)))
 		{
 			return;
 		}
 		target = point;
+		targetWays = ways;
 		sendAgain = false;
 		final Map<String, Object> data = new HashMap<>();
 		data.put("target", point);
-		data.put("config", WALK_ONLY);
+		data.put("config", ways);
 		eventBus.post(new PluginMessage(NAMESPACE, "path", data));
 		log.debug("Walking line asked for: {} {}", point, LogClock.now());
 	}
@@ -142,6 +236,7 @@ public class ShortestPathBridge
 		if (target != null)
 		{
 			target = null;
+			targetWays = null;
 			eventBus.post(new PluginMessage(NAMESPACE, "clear"));
 			log.debug("Walking line cleared {}", LogClock.now());
 		}
