@@ -1,4 +1,4 @@
-package com.farmrunautopilot.atlas;
+package com.farmrunpathfinder.atlas;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

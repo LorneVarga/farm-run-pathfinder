@@ -1,4 +1,4 @@
-package com.farmrunautopilot.atlas;
+package com.farmrunpathfinder.atlas;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;

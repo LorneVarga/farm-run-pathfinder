@@ -22,7 +22,7 @@ git -C ../shortest-path checkout 37abff3a3345185fc11fccecae04d8170de25a11
 
 Add `-PshortestPath=<path>` to any of these when the clone is somewhere else.
 
-- **The atlas** (sprint T1): writes the plugin's data files to `src/main/resources/com/farmrunautopilot/atlas/` and
+- **The atlas** (sprint T1): writes the plugin's data files to `src/main/resources/com/farmrunpathfinder/atlas/` and
   `report.md` here. Read the report's checks and changes before committing a rebuild.
 
   ```
@@ -44,7 +44,7 @@ Add `-PshortestPath=<path>` to any of these when the clone is somewhere else.
 
 ## The atlas files
 
-All in `src/main/resources/com/farmrunautopilot/atlas/`, tab separated, generated (never edit by hand):
+All in `src/main/resources/com/farmrunpathfinder/atlas/`, tab separated, generated (never edit by hand):
 
 - `places.tsv`: every place a way starts or ends: patches (by tile, or one place for patches of one type at one stop
   within 8 tiles; `names` lists the patches there), banks near a patch, every teleport or hop landing (within 2 tiles

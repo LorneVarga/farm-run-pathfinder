@@ -1,4 +1,12 @@
-# Farm Run Autopilot
+# Farm Run Pathfinder
+
+A fork of [Farm Run Autopilot](https://github.com/elzerma/farm-run-autopilot) by elzerma (BSD 2-Clause), who wrote nearly
+all of it. What this fork changes:
+
+- **A line for every step.** [Shortest Path](https://github.com/Skretzo/shortest-path) draws each leg, before the
+  teleport too, using only the kind of travel the step says and teleport items you carry.
+- **Nothing extra to carry.** No staff for runes your rune pouch holds, and compost kept at the tool leprechaun takes one
+  slot instead of one per patch, so runs need fewer bank visits.
 
 Plans and guides combined farming runs: what's due, the fastest route, exactly what to bring, and step-by-step
 guidance at every patch. It covers trees, fruit trees, herbs, allotments, flowers, hops, bushes, cacti, mushrooms,

@@ -1,4 +1,4 @@
-package com.farmrunautopilot.atlas;
+package com.farmrunpathfinder.atlas;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -66,7 +66,7 @@ public final class Atlas
 	public static void main(String[] args) throws Exception
 	{
 		final Path patchFile = Paths.get(arg(args, 0, "patches.tsv"));
-		final Path outDir = Paths.get(arg(args, 1, "../../src/main/resources/com/farmrunautopilot/atlas"));
+		final Path outDir = Paths.get(arg(args, 1, "../../src/main/resources/com/farmrunpathfinder/atlas"));
 		final Path reportFile = Paths.get(arg(args, 2, "report.md"));
 		final String commit = arg(args, 3, "unknown");
 		final int threads = Math.max(1, Runtime.getRuntime().availableProcessors() - 2);

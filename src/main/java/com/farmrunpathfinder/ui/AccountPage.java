@@ -1,0 +1,226 @@
+package com.farmrunpathfinder.ui;
+
+import com.farmrunpathfinder.access.AccessChecker;
+import com.farmrunpathfinder.access.AccessSnapshot;
+import com.farmrunpathfinder.access.PohDetector;
+import com.farmrunpathfinder.data.Unlock;
+import com.farmrunpathfinder.data.poh.JewelleryBoxTier;
+import com.farmrunpathfinder.data.poh.PohAltar;
+import com.farmrunpathfinder.data.poh.PortalNexus;
+import com.farmrunpathfinder.settings.AccountSettings;
+import com.farmrunpathfinder.settings.PohSetup;
+import com.farmrunpathfinder.settings.RunConfig;
+import com.farmrunpathfinder.settings.SettingsStore;
+import com.farmrunpathfinder.settings.VaultBanking;
+import java.awt.Rectangle;
+import java.text.DateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.List;
+import java.util.Set;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
+
+/**
+ * The Account tab: what you have that the plugin can't read by itself (elzerma: Account is what you have): your
+ * house, unlocks and where you store things. Display, debug and testing are on the {@link SettingsPage}.
+ */
+class AccountPage extends SetupPanel
+{
+	/** The Unlocks section's title, which is also how the Run tab opens it. */
+	static final String UNLOCKS = "Unlocks";
+	/** The Unlocks section as last drawn, to scroll to it. */
+	private JComponent unlocksSectionShown;
+
+	AccountPage(SettingsStore settings, AccessChecker accessChecker, Runnable changed)
+	{
+		super(settings, accessChecker, changed);
+		rebuild();
+	}
+
+	@Override
+	void addSections(RunConfig config, AccountSettings account, AccessSnapshot access)
+	{
+		add(pohSection(account));
+		unlocksSectionShown = unlocksSection(account);
+		add(unlocksSectionShown);
+		add(storageSection(config));
+	}
+
+	/** Open the Unlocks section and scroll to it (Account page). Swing thread. */
+	void revealUnlocks()
+	{
+		settings.setSectionOpen(UNLOCKS, true);
+		rebuild();
+		SwingUtilities.invokeLater(() ->
+		{
+			final JComponent section = unlocksSectionShown;
+			if (section != null)
+			{
+				section.scrollRectToVisible(new Rectangle(0, 0, section.getWidth(), section.getHeight()));
+			}
+		});
+	}
+
+	private JComponent pohSection(AccountSettings account)
+	{
+		final PohSetup poh = account.getPoh();
+		final CollapsibleSection s = section("My house");
+		s.addContent(checkBox("Detect furniture when I enter my house (beta)", account.isAutoDetectHouse(), true,
+			"Fills in the jewellery box, altar, fairy ring and spirit tree below when you enter your house. Beta: it tells "
+				+ "your house from someone else's by how you got in, which can't be fully checked yet. If it gets yours "
+				+ "wrong, use Report a problem in Settings > Help improve this plugin.",
+			on -> saveAccount(() -> account.setAutoDetectHouse(on), false)));
+		if (account.isAutoDetectHouse())
+		{
+			// When it last scanned and a Rescan link on one line; the plugin's one Report a problem button is in Settings
+			// (docs/plans/fresh-eyes-audit.md, A3)
+			if (poh.getLastDetected() > 0)
+			{
+				s.addContent(lineWithLink("Last scanned " + DateFormat.getDateTimeInstance(DateFormat.SHORT,
+					DateFormat.SHORT).format(new Date(poh.getLastDetected() * 1000)), link("Rescan",
+					"Detection only adds furniture. If you removed or downgraded something, rescan: this clears the "
+						+ "detected furniture and your next house visit fills it in again. The nexus destinations are kept.",
+					() ->
+					{
+						PohDetector.clearDetected(poh);
+						settings.saveAccount(true);
+						accessChecker.requestRefresh();
+					})));
+			}
+			else
+			{
+				s.addContent(note("Enter your house to scan it"));
+			}
+		}
+		s.help("Where your house is comes from the game (Settings > Debug > Detected). Set the nexus destinations by "
+			+ "hand.");
+
+		final List<Choice<JewelleryBoxTier>> boxes = new ArrayList<>();
+		boxes.add(Choice.of(null, "None"));
+		for (JewelleryBoxTier tier : JewelleryBoxTier.values())
+		{
+			boxes.add(Choice.of(tier, title(tier.name()) + " (" + tier.getConstructionLevel() + " Con)"));
+		}
+		s.addContent(label("Jewellery box"));
+		s.addContent(combo(boxes, poh.getJewelleryBox(), b -> saveAccount(() -> poh.setJewelleryBox(b), false)));
+
+		// No pool: nothing plans with it (docs/plans/fresh-eyes-audit.md, A2). The scan still fills in its saved value, so
+		// it can come back when something does
+
+		final List<Choice<PohAltar>> altars = new ArrayList<>();
+		altars.add(Choice.of(null, "None"));
+		for (PohAltar altar : PohAltar.values())
+		{
+			altars.add(Choice.of(altar, altar.getDisplayName()));
+		}
+		s.addContent(label("Spellbook altar"));
+		s.addContent(combo(altars, poh.getAltar(), a -> saveAccount(() -> poh.setAltar(a), true)));
+		// Two to a row, as the Farm tab's patches (docs/plans/fresh-eyes-audit.md, A1)
+		s.addContent(twoPerRow(Arrays.asList(
+			halfCheckBox("Fairy ring", poh.isFairyRing(), true, null,
+				on -> saveAccount(() -> poh.setFairyRing(on), false)),
+			halfCheckBox("Spirit tree", poh.isSpiritTree(), true, null,
+				on -> saveAccount(() -> poh.setSpiritTree(on), false)))));
+
+		s.addContent(subheader("Portal nexus destinations"));
+		final List<JComponent> destinations = new ArrayList<>();
+		for (PortalNexus.Destination destination : PortalNexus.Destination.values())
+		{
+			destinations.add(halfCheckBox(destination.getDisplayName(), poh.getNexusDestinations().contains(destination),
+				true, null, on -> saveAccount(() ->
+				{
+					if (on)
+					{
+						poh.getNexusDestinations().add(destination);
+					}
+					else
+					{
+						poh.getNexusDestinations().remove(destination);
+					}
+				}, false)));
+		}
+		s.addContent(twoPerRow(destinations));
+		return s;
+	}
+
+	private JComponent unlocksSection(AccountSettings account)
+	{
+		final AccessSnapshot access = accessChecker.getSnapshot();
+		final List<Unlock> review = AccessChecker.toReview(settings.editRunConfig(), account);
+		final int ticked = account.getManualUnlocks().size();
+		final CollapsibleSection s = section(UNLOCKS, ticked == 0 ? null : ticked + " ticked");
+		s.help("Ticked for you where the game shows it, or once you pass a planted spirit tree or the Weiss "
+			+ "fire. Tick the rest that you have; the plugin can't "
+			+ "see them until you do.");
+		for (Unlock unlock : Unlock.values())
+		{
+			if (AccessChecker.isDetected(unlock))
+			{
+				// Shown in Detected
+				continue;
+			}
+			if (unlock.hasVarbit() && access.getUnlocks().contains(unlock) && !account.getManualUnlocks().contains(unlock))
+			{
+				s.addContent(checkBox(unlock.getDescription() + " (detected)", true, false,
+					"Read from the game", on ->
+					{
+					}));
+				continue;
+			}
+			final boolean flagged = review.contains(unlock);
+			s.addContent(checkBox(unlock.getDescription() + (flagged ? " (check)" : ""),
+				account.getManualUnlocks().contains(unlock), true,
+				flagged ? "Your run has a patch or a way to one that needs this" : null,
+				on -> saveAccount(() ->
+				{
+					if (on)
+					{
+						account.getManualUnlocks().add(unlock);
+					}
+					else
+					{
+						account.getManualUnlocks().remove(unlock);
+					}
+				}, true)));
+		}
+		if (!account.isUnlocksReviewed())
+		{
+			final JButton done = smallButton("These are right");
+			done.setToolTipText("Stop asking on the Run tab; you can still change these any time");
+			done.addActionListener(e -> saveAccount(() -> account.setUnlocksReviewed(true), true));
+			s.addContent(done);
+		}
+		return s;
+	}
+
+	private JComponent storageSection(RunConfig config)
+	{
+		final CollapsibleSection s = section("Storage sources");
+		s.help("Bank, inventory, equipment and the tool leprechaun are always counted.");
+		s.addContent(checkBox("Group storage (GIM)", config.isUseGroupStorage(), true,
+			"Counts what's in your group's shared storage, once you've opened it.",
+			on -> saveRun(() -> config.setUseGroupStorage(on))));
+		s.addContent(checkBox("Seed vault", config.isUseSeedVault(), true,
+			"Counts what's in the Farming Guild's seed vault, once you've opened it.",
+			on -> saveRun(() -> config.setUseSeedVault(on))));
+		if (config.isUseSeedVault())
+		{
+			// Wording chosen by elzerma (issue #8)
+			final List<Choice<VaultBanking>> ways = new ArrayList<>();
+			for (VaultBanking way : VaultBanking.values())
+			{
+				ways.add(new Choice<>(way, way.getDisplayName(), true, way.getTooltip()));
+			}
+			final JLabel label = label("When a run banks partway");
+			label.setToolTipText("For seeds you keep in the seed vault, on a run too big for one inventory.");
+			s.addContent(label);
+			s.addContent(combo(ways, config.getVaultBanking(), way -> saveRun(() -> config.setVaultBanking(way))));
+		}
+		return s;
+	}
+
+}

@@ -39,7 +39,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 application {
-	mainClass = 'com.farmrunautopilot.atlas.Bubble'
+	mainClass = 'com.farmrunpathfinder.atlas.Bubble'
 }
 
 tasks.named('run', JavaExec) {
@@ -57,17 +57,17 @@ tasks.register('atlas', JavaExec) {
 	group = 'application'
 	description = 'Builds the travel atlas (docs/plans/travel-rework.md, sprint T1)'
 	classpath = sourceSets.main.runtimeClasspath
-	mainClass = 'com.farmrunautopilot.atlas.Atlas'
+	mainClass = 'com.farmrunpathfinder.atlas.Atlas'
 	workingDir = projectDir
 	jvmArgs '-Xmx16g', '-Djava.awt.headless=true'
-	args 'patches.tsv', '../../src/main/resources/com/farmrunautopilot/atlas', 'report.md', shortestPathCommit()
+	args 'patches.tsv', '../../src/main/resources/com/farmrunpathfinder/atlas', 'report.md', shortestPathCommit()
 }
 
 tasks.register('referee', JavaExec) {
 	group = 'application'
 	description = 'Shortest Path\'s own answers with teleports for three pretend players (sprint T1 step 10)'
 	classpath = sourceSets.main.runtimeClasspath
-	mainClass = 'com.farmrunautopilot.atlas.Referee'
+	mainClass = 'com.farmrunpathfinder.atlas.Referee'
 	workingDir = projectDir
 	jvmArgs '-Xmx16g', '-Djava.awt.headless=true'
 	args 'patches.tsv', 'referee.tsv', shortestPathCommit()
