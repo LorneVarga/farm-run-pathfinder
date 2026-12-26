@@ -316,7 +316,18 @@ public enum Patch
 	TAI_BWO_WANNAI_CALQUAT(Location.TAI_BWO_WANNAI, PatchType.CALQUAT, 11056, regions(), VarbitID.FARMING_TRANSMIT_A,
 		NpcID.FARMING_GARDENER_CALQUAT, "Imiago"),
 	KASTORI_CALQUAT(Location.KASTORI, PatchType.CALQUAT, 5423, regions(5167, 5424), VarbitID.FARMING_TRANSMIT_A,
-		NpcID.FARMING_GARDENER_CALQUAT_2, "Tziuhtla", Requirement.quest(Quest.CHILDREN_OF_THE_SUN));
+		NpcID.FARMING_GARDENER_CALQUAT_2, "Tziuhtla", Requirement.quest(Quest.CHILDREN_OF_THE_SUN)),
+
+	// Underwater off Fossil Island (RuneLite FarmingWorld): Mernia protects each patch
+	FOSSIL_ISLAND_SEAWEED_NORTH("north", Location.FOSSIL_ISLAND_UNDERWATER, PatchType.SEAWEED, 15008, regions(),
+		VarbitID.FARMING_TRANSMIT_A, NpcID.FOSSIL_GARDENER_UNDERWATER, "Mernia", Requirement.quest(Quest.BONE_VOYAGE)),
+	FOSSIL_ISLAND_SEAWEED_SOUTH("south", Location.FOSSIL_ISLAND_UNDERWATER, PatchType.SEAWEED, 15008, regions(),
+		VarbitID.FARMING_TRANSMIT_B, NpcID.FOSSIL_GARDENER_UNDERWATER, "Mernia", Requirement.quest(Quest.BONE_VOYAGE)),
+
+	// Farming Guild advanced tier (RuneLite FarmingWorld): Taylor takes 8 potato cacti
+	FARMING_GUILD_CELASTRUS(Location.FARMING_GUILD, PatchType.CELASTRUS, 4922, farmingGuildRegions(),
+		VarbitID.FARMING_TRANSMIT_L, NpcID.FARMING_GARDENER_FARMGUILD_CELASTRUS, "Taylor",
+		Requirement.skill(Skill.FARMING, 85));
 
 	private final Location location;
 	private final PatchType type;

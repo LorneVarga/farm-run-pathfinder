@@ -64,6 +64,12 @@ public final class MetaOrder
 
 	private static final List<Location> CALQUAT = Collections.unmodifiableList(Arrays.asList(Location.TAI_BWO_WANNAI, KASTORI));
 
+	private static final List<Location> SEAWEED = Collections.unmodifiableList(
+		Collections.singletonList(Location.FOSSIL_ISLAND_UNDERWATER));
+
+	private static final List<Location> CELASTRUS = Collections.unmodifiableList(
+		Collections.singletonList(Location.FARMING_GUILD));
+
 	private MetaOrder()
 	{
 	}
@@ -79,7 +85,13 @@ public final class MetaOrder
 		{
 			merged.addAll(forType(type));
 		}
-		return Collections.unmodifiableList(new ArrayList<>(merged));
+		// Seaweed harvest needs free slots and there is no leprechaun underwater, so it goes last
+		final List<Location> order = new ArrayList<>(merged);
+		if (order.remove(Location.FOSSIL_ISLAND_UNDERWATER))
+		{
+			order.add(Location.FOSSIL_ISLAND_UNDERWATER);
+		}
+		return Collections.unmodifiableList(order);
 	}
 
 	public static List<Location> forType(PatchType type)
@@ -102,6 +114,10 @@ public final class MetaOrder
 				return HARDWOOD;
 			case CALQUAT:
 				return CALQUAT;
+			case SEAWEED:
+				return SEAWEED;
+			case CELASTRUS:
+				return CELASTRUS;
 			default:
 				throw new IllegalArgumentException("No meta order for " + type);
 		}

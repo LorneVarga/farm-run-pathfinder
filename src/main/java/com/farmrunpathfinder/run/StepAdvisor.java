@@ -2,6 +2,7 @@ package com.farmrunpathfinder.run;
 
 import com.farmrunpathfinder.data.Crop;
 import com.farmrunpathfinder.data.Patch;
+import com.farmrunpathfinder.data.PatchType;
 import com.farmrunpathfinder.settings.Compost;
 import com.farmrunpathfinder.tracking.PatchPrediction;
 import java.util.ArrayList;
@@ -102,9 +103,11 @@ public final class StepAdvisor
 				{
 					return new Advice(Action.PICK, "Pick the " + what);
 				}
-				if (patch.getType().bearsFruit() && live.getStage() > 0)
+				if (patch.getType().harvestsBeforeClear() && live.getStage() > 0)
 				{
-					return new Advice(Action.PICK, "Pick the " + what + " fruit (" + live.getStage() + " left)");
+					return new Advice(Action.PICK, "Pick the " + what
+						+ (patch.getType() == PatchType.CELASTRUS ? " bark (" : " fruit (")
+						+ live.getStage() + " left)");
 				}
 				return clearTree(goal, gardener);
 			case STUMP:
@@ -168,7 +171,7 @@ public final class StepAdvisor
 					}
 					break;
 				case HARVESTABLE:
-					if (patch.getType().bearsFruit())
+					if (patch.getType().harvestsBeforeClear())
 					{
 						steps.add((live.getStage() > 0 ? "pick " : "") + what);
 						steps.add("clear");

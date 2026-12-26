@@ -19,7 +19,9 @@ public enum PatchType
 	FLOWER("Flower", "Flowers", false, false),
 	HOPS("Hops", "Hops", true, false),
 	HARDWOOD("Hardwood tree", "Hardwood trees", true, true),
-	CALQUAT("Calquat", "Calquats", true, true);
+	CALQUAT("Calquat", "Calquats", true, true),
+	SEAWEED("Seaweed", "Seaweed", true, false),
+	CELASTRUS("Celastrus", "Celastrus", true, true);
 
 	private final String displayName;
 	private final String pluralName;
@@ -32,6 +34,12 @@ public enum PatchType
 	public boolean bearsFruit()
 	{
 		return this == FRUIT_TREE || this == CALQUAT;
+	}
+
+	/** Bark (or fruit) is picked from the grown tree before it's chopped. */
+	public boolean harvestsBeforeClear()
+	{
+		return bearsFruit() || this == CELASTRUS;
 	}
 
 	/** The run types every player had before more were added; new players start with only these ticked. */

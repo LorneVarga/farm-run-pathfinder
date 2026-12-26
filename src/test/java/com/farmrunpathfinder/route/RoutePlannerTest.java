@@ -9,6 +9,9 @@ import com.farmrunpathfinder.access.AccessSnapshot;
 import com.farmrunpathfinder.data.Location;
 import com.farmrunpathfinder.data.MetaOrder;
 import com.farmrunpathfinder.data.Patch;
+import com.farmrunpathfinder.data.Unlock;
+import com.farmrunpathfinder.data.poh.HousePortal;
+import com.farmrunpathfinder.data.poh.JewelleryBoxTier;
 import com.farmrunpathfinder.data.travel.FairyRingAccess;
 import com.farmrunpathfinder.data.travel.TravelItem;
 import com.farmrunpathfinder.data.travel.TravelMethod;
@@ -22,9 +25,12 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.runelite.api.Quest;
+import net.runelite.api.QuestState;
 import net.runelite.api.Skill;
 import net.runelite.api.gameval.ItemID;
 import org.junit.Test;
@@ -116,6 +122,27 @@ public class RoutePlannerTest
 		assertEquals(EnumSet.allOf(Location.class), unique);
 		// Shared locations sit where they first appear: the Gnome Stronghold is in the tree order.
 		assertTrue(combined.indexOf(Location.GNOME_STRONGHOLD) < combined.indexOf(Location.TREE_GNOME_VILLAGE));
+		assertEquals(Location.FOSSIL_ISLAND_UNDERWATER, combined.get(combined.size() - 1));
+	}
+
+	@Test
+	public void seaweedGoesLastOnAHerbRun()
+	{
+		final RunConfig config = new RunConfig().sanitise();
+		final List<Patch> patches = Arrays.asList(Patch.CATHERBY_HERB, Patch.FOSSIL_ISLAND_SEAWEED_NORTH,
+			Patch.FOSSIL_ISLAND_SEAWEED_SOUTH);
+		final Route route = RoutePlanner.plan(patches, config, AccessSnapshot.UNKNOWN, Holdings.EMPTY, new PohSetup());
+		assertEquals(Location.FOSSIL_ISLAND_UNDERWATER, route.getStops().get(route.getStops().size() - 1).getLocation());
+	}
+
+	@Test
+	public void seaweedStaysFirstWhenAlreadyThere()
+	{
+		final RunConfig config = new RunConfig().sanitise();
+		final List<Patch> patches = Arrays.asList(Patch.CATHERBY_HERB, Patch.FOSSIL_ISLAND_SEAWEED_NORTH);
+		final Route route = RoutePlanner.plan(patches, config, AccessSnapshot.UNKNOWN, Holdings.EMPTY, new PohSetup(),
+			LearnedTimes.NONE, Location.FOSSIL_ISLAND_UNDERWATER, null, 0);
+		assertEquals(Location.FOSSIL_ISLAND_UNDERWATER, route.getStops().get(0).getLocation());
 	}
 
 	@Test
@@ -306,9 +333,13 @@ public class RoutePlannerTest
 		final Holdings allUsed = new Holdings(items, Collections.emptyMap(), Collections.emptySet(), true, false, -1,
 			null, Collections.singletonMap(TravelMethod.ARDOUGNE_CLOAK_FARM, 3));
 		assertEquals(Integer.valueOf(0), ChargeBudget.leftToday(TravelMethod.ARDOUGNE_CLOAK_FARM, allUsed));
-		// Cloak 4 is unlimited
+		// Cloak 4 and the Ardougne max cape are unlimited
 		assertEquals(null, ChargeBudget.leftToday(TravelMethod.ARDOUGNE_CLOAK_FARM,
 			bank(ItemID.ARDY_CAPE_ELITE, 1)));
+		assertEquals(null, ChargeBudget.leftToday(TravelMethod.ARDOUGNE_CLOAK_FARM,
+			bank(ItemID.SKILLCAPE_MAX_ARDY, 1)));
+		assertEquals(Integer.valueOf(3), ChargeBudget.leftToday(TravelMethod.ARDOUGNE_CLOAK_FARM,
+			bank(ItemID.ARDY_CAPE_MEDIUM, 1)));
 	}
 
 	@Test
@@ -342,5 +373,75 @@ public class RoutePlannerTest
 		final RouteStop stop = RoutePlanner.plan(Collections.singletonList(Patch.FALADOR_TREE), config, access,
 			necklace, new PohSetup()).getStops().get(0);
 		assertTrue(stop.getMethod() + "", stop.getMethod() == null || stop.getMethod().getItem() != TravelItem.SKILLS_NECKLACE);
+	}
+
+	@Test
+	public void taverleyUsesTheHousePortalWhenTheBalloonIsSlower()
+	{
+		final Map<Quest, QuestState> quests = new EnumMap<>(Quest.class);
+		quests.put(Quest.ENLIGHTENED_JOURNEY, QuestState.FINISHED);
+		final Map<Skill, Integer> levels = new EnumMap<>(Skill.class);
+		for (Skill skill : AccessSnapshot.REAL_SKILLS)
+		{
+			levels.put(skill, 99);
+		}
+		final Holdings maxCape = bank(ItemID.SKILLCAPE_MAX, 1);
+		final RunConfig config = new RunConfig().sanitise();
+		final Set<Unlock> balloon = EnumSet.of(Unlock.BALLOON_GRAND_TREE);
+
+		final AccessSnapshot noPortal = new AccessSnapshot(true, quests, levels, Collections.emptySet(), balloon, null);
+		assertEquals(TravelMethod.CONSTRUCTION_CAPE_TAVERLEY, RoutePlanner.between(Location.GNOME_STRONGHOLD,
+			Location.TAVERLEY, config, noPortal, maxCape, new PohSetup(), LearnedTimes.NONE).getMethod());
+
+		final AccessSnapshot taverleyPortal = new AccessSnapshot(true, quests, levels, Collections.emptySet(), balloon,
+			HousePortal.TAVERLEY);
+		assertEquals(TravelMethod.CONSTRUCTION_CAPE_TAVERLEY, RoutePlanner.between(Location.GNOME_STRONGHOLD,
+			Location.TAVERLEY, config, taverleyPortal, maxCape, new PohSetup(), LearnedTimes.NONE).getMethod());
+		assertEquals(TravelMethod.HOUSE_PORTAL_TAVERLEY, RoutePlanner.between(Location.GNOME_STRONGHOLD,
+			Location.TAVERLEY, config, taverleyPortal, Holdings.EMPTY, new PohSetup(), LearnedTimes.NONE).getMethod());
+	}
+
+	@Test
+	public void hosidiusUsesMaxCapePortalOverBookOfTheDead()
+	{
+		final Map<Quest, QuestState> quests = new EnumMap<>(Quest.class);
+		quests.put(Quest.CLIENT_OF_KOUREND, QuestState.FINISHED);
+		quests.put(Quest.THE_DEPTHS_OF_DESPAIR, QuestState.FINISHED);
+		final Map<Skill, Integer> levels = new EnumMap<>(Skill.class);
+		for (Skill skill : AccessSnapshot.REAL_SKILLS)
+		{
+			levels.put(skill, 99);
+		}
+		final AccessSnapshot access = new AccessSnapshot(true, quests, levels, Collections.emptySet(),
+			Collections.emptySet(), HousePortal.BRIMHAVEN);
+		final Map<Integer, Integer> bankItems = new HashMap<>();
+		bankItems.put(ItemID.SKILLCAPE_MAX, 1);
+		bankItems.put(ItemID.BOOK_OF_THE_DEAD, 1);
+		bankItems.put(ItemID.SKILLCAPE_MAX_ARDY, 1);
+		bankItems.put(ItemID.SKILLCAPE_QP, 1);
+		bankItems.put(ItemID.SLAYER_RING_ETERNAL, 1);
+		bankItems.put(ItemID.PENDANT_OF_ATES, 1);
+		final Map<Holdings.Source, Map<Integer, Integer>> items = new EnumMap<>(Holdings.Source.class);
+		items.put(Holdings.Source.BANK, bankItems);
+		final Holdings holdings = new Holdings(items, Collections.emptyMap(), Collections.emptySet(), true, false);
+		final RunConfig config = new RunConfig().sanitise();
+		final PohSetup poh = new PohSetup();
+		poh.setPortal(HousePortal.BRIMHAVEN);
+		poh.setJewelleryBox(JewelleryBoxTier.ORNATE);
+		poh.setFairyRing(true);
+		poh.setSpiritTree(true);
+		assertEquals(TravelMethod.CONSTRUCTION_CAPE_HOSIDIUS, RoutePlanner.between(null, Location.HOSIDIUS, config,
+			access, holdings, poh, LearnedTimes.NONE).getMethod());
+		assertEquals(TravelMethod.CONSTRUCTION_CAPE_HOSIDIUS, RoutePlanner.autoPick(Location.HOSIDIUS, config, access,
+			holdings, poh, LearnedTimes.NONE).getMethod());
+		assertEquals(TravelMethod.KHAREDSTS_MEMOIRS_LANCALLIUMS, RoutePlanner.autoPick(Location.HOSIDIUS, config, access,
+			bank(ItemID.BOOK_OF_THE_DEAD, 1), poh, LearnedTimes.NONE).getMethod());
+
+		final Map<Holdings.Source, Map<Integer, Integer>> worn = new EnumMap<>(Holdings.Source.class);
+		worn.put(Holdings.Source.WORN, Collections.singletonMap(ItemID.SKILLCAPE_MAX_WORN, 1));
+		worn.put(Holdings.Source.INVENTORY, Collections.singletonMap(ItemID.BOOK_OF_THE_DEAD, 1));
+		assertEquals(TravelMethod.CONSTRUCTION_CAPE_HOSIDIUS, RoutePlanner.autoPick(Location.HOSIDIUS, config, access,
+			new Holdings(worn, Collections.emptyMap(), Collections.emptySet(), false, false), poh,
+			LearnedTimes.NONE).getMethod());
 	}
 }

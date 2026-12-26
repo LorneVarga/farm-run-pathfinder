@@ -89,6 +89,7 @@ public class AccessSnapshotTest
 		final AccessSnapshot s = snapshot(70, 50, null);
 		assertTrue(s.missingFor(Patch.FARMING_GUILD_TREE).isEmpty());
 		assertEquals("Needs 85 Farming", AccessSnapshot.describe(s.missingFor(Patch.FARMING_GUILD_FRUIT_TREE)));
+		assertEquals("Needs 85 Farming", AccessSnapshot.describe(s.missingFor(Patch.FARMING_GUILD_CELASTRUS)));
 		assertTrue(s.missingFor(Patch.PORT_PHASMATYS_HERB).isEmpty());
 		assertTrue(s.missingFor(Patch.LLETYA_FRUIT_TREE).isEmpty());
 		assertEquals("Needs My Arm's Big Adventure", AccessSnapshot.describe(s.missingFor(Patch.TROLL_STRONGHOLD_HERB)));

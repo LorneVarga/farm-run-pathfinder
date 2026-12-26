@@ -146,6 +146,60 @@ public class SupplyCalculatorTest
 		assertNotNull("rake needed without Auto-weed", find(plan, "Rake"));
 		// Herbs have no gardener payments.
 		assertNull(find(plan, "Coins"));
+		assertNull(find(plan, "Herb sack"));
+	}
+
+	@Test
+	public void herbSackWhenOwned()
+	{
+		final Map<Integer, Integer> bank = new HashMap<>();
+		bank.put(ItemID.SLAYER_HERB_SACK, 1);
+		final SupplyPlan regular = plan(onlyType(PatchType.HERB), AccessSnapshot.UNKNOWN,
+			holdings(bank, Collections.emptySet()), NEVER_SEEN, true);
+		assertNotNull(find(regular, "Herb sack"));
+
+		bank.put(ItemID.SLAYER_HERB_SACK_SILK_OPEN, 1);
+		final SupplyPlan silk = plan(onlyType(PatchType.HERB), AccessSnapshot.UNKNOWN,
+			holdings(bank, Collections.emptySet()), NEVER_SEEN, true);
+		assertNotNull(find(silk, "Silklined herb sack"));
+		assertNull(find(silk, "Herb sack"));
+	}
+
+	@Test
+	public void seaweedRunTakesDivingGearAndNumulites()
+	{
+		final Map<Integer, Integer> bank = new HashMap<>();
+		bank.put(ItemID.SEAWEED_SEED, 2);
+		bank.put(ItemID.FOSSIL_NUMULITE, 400);
+		bank.put(ItemID.MEDALLION_OF_THE_DEEP, 1);
+		bank.put(ItemID.NECKLACE_OF_DIGSITE_5, 1);
+		bank.put(ItemID.BUCKET_ULTRACOMPOST, 2);
+		final SupplyPlan plan = plan(onlyType(PatchType.SEAWEED), AccessSnapshot.UNKNOWN,
+			holdings(bank, Collections.emptySet()), NEVER_SEEN, true);
+		assertEquals(2, plan.patchTotal());
+		assertEquals(2, find(plan, "item " + ItemID.SEAWEED_SEED).getNeed());
+		assertEquals(400, find(plan, "item " + ItemID.FOSSIL_NUMULITE + " (noted)").getNeed());
+		assertEquals(1, find(plan, "item " + ItemID.FOSSIL_NUMULITE + " (noted)").getSlots());
+		assertNotNull(find(plan, "Medallion of the Deep"));
+		assertTrue(find(plan, "Medallion of the Deep").isWear());
+		assertNotNull(find(plan, "Seed dibber"));
+	}
+
+	@Test
+	public void celastrusRunTakesPotatoCactiAndAnAxe()
+	{
+		final Map<Integer, Integer> bank = new HashMap<>();
+		bank.put(ItemID.PLANTPOT_CELASTRUS_TREE_SAPLING, 1);
+		bank.put(ItemID.CACTUS_POTATO, 8);
+		bank.put(ItemID.BUCKET_ULTRACOMPOST, 1);
+		final SupplyPlan plan = plan(onlyType(PatchType.CELASTRUS), AccessSnapshot.UNKNOWN,
+			holdings(bank, Collections.emptySet()), NEVER_SEEN, true);
+		assertEquals(1, plan.patchTotal());
+		assertEquals(1, find(plan, "item " + ItemID.PLANTPOT_CELASTRUS_TREE_SAPLING).getNeed());
+		assertEquals(8, find(plan, "item " + ItemID.CACTUS_POTATO + " (noted)").getNeed());
+		assertEquals(1, find(plan, "item " + ItemID.CACTUS_POTATO + " (noted)").getSlots());
+		assertNotNull(find(plan, "Axe"));
+		assertNull(find(plan, "Coins"));
 	}
 
 	@Test

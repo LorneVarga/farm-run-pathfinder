@@ -30,6 +30,30 @@ public class JourneyStepTest
 	}
 
 	@Test
+	public void seaweedZiplineWhenTheyHaveTheLevel()
+	{
+		final JourneyStep island = TravelMethod.DIGSITE_PENDANT_UNDERWATER.getRides().get(1);
+		assertEquals("Teeth-grip the zipline from the House on the Hill to the bank island (74 Agility)",
+			island.textFor(74));
+	}
+
+	@Test
+	public void seaweedMushtreeAndRowboatWhenTheyDont()
+	{
+		final JourneyStep island = TravelMethod.DIGSITE_PENDANT_UNDERWATER.getRides().get(1);
+		assertEquals(
+			"Take the magic mushtree to the Museum Camp or walk north, then the rowboat out to sea to the bank island",
+			island.textFor(73));
+	}
+
+	@Test
+	public void seaweedDiveIsTheLastRide()
+	{
+		assertEquals("dive", TravelMethod.DIGSITE_PENDANT_UNDERWATER.getRides().get(2).getBrief());
+		assertEquals(3, TravelMethod.DIGSITE_PENDANT_UNDERWATER.getRides().size());
+	}
+
+	@Test
 	public void noStepSaysBothWays()
 	{
 		for (TravelMethod method : TravelMethod.values())

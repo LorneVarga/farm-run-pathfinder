@@ -2,11 +2,13 @@ package com.farmrunpathfinder.data.travel;
 
 import static com.farmrunpathfinder.data.PatchType.ALLOTMENT;
 import static com.farmrunpathfinder.data.PatchType.CALQUAT;
+import static com.farmrunpathfinder.data.PatchType.CELASTRUS;
 import static com.farmrunpathfinder.data.PatchType.FLOWER;
 import static com.farmrunpathfinder.data.PatchType.FRUIT_TREE;
 import static com.farmrunpathfinder.data.PatchType.HARDWOOD;
 import static com.farmrunpathfinder.data.PatchType.HERB;
 import static com.farmrunpathfinder.data.PatchType.HOPS;
+import static com.farmrunpathfinder.data.PatchType.SEAWEED;
 import static com.farmrunpathfinder.data.PatchType.TREE;
 import com.farmrunpathfinder.data.AchievementDiary;
 import com.farmrunpathfinder.data.Location;
@@ -68,7 +70,7 @@ public enum TravelMethod
 	HOUSE_PORTAL_TAVERLEY(housePortal(Location.TAVERLEY, HousePortal.TAVERLEY).primaryFor(TREE).then(JourneyStep.LEAVE_HOUSE)),
 	TAVERLEY_TABLET(item(Location.TAVERLEY, "Taverley teleport tablet",
 		TravelKind.TABLET, TravelItem.TAVERLEY_TABLET).primaryFor(TREE)),
-	CONSTRUCTION_CAPE_TAVERLEY(item(Location.TAVERLEY, "Construction cape (Taverley)",
+	CONSTRUCTION_CAPE_TAVERLEY(item(Location.TAVERLEY, "Construction cape or max cape (Taverley)",
 		TravelKind.CAPE, TravelItem.CONSTRUCTION_CAPE)),
 	FALADOR_TELEPORT_TO_TAVERLEY(spell(Location.TAVERLEY, Spell.FALADOR_TELEPORT)
 		.then(JourneyStep.shortcut(66, "Leave Falador by the north gate and Climb-up the rocks into Taverley",
@@ -90,10 +92,10 @@ public enum TravelMethod
 
 	// Farming Guild (tree, herb, fruit tree)
 	FARMING_CAPE(item(Location.FARMING_GUILD, "Farming cape", TravelKind.CAPE, TravelItem.FARMING_CAPE)
-		.primaryFor(TREE, FRUIT_TREE, HERB, ALLOTMENT, FLOWER)),
+		.primaryFor(TREE, FRUIT_TREE, HERB, ALLOTMENT, FLOWER, CELASTRUS)),
 	SKILLS_NECKLACE_FARMING_GUILD(item(Location.FARMING_GUILD, "Skills necklace (Farming Guild)",
 		TravelKind.JEWELLERY, TravelItem.SKILLS_NECKLACE).jewelleryBox(JewelleryBoxTier.FANCY)
-		.primaryFor(TREE, FRUIT_TREE, HERB, ALLOTMENT, FLOWER).note("Lands inside the guild with 45 Farming")),
+		.primaryFor(TREE, FRUIT_TREE, HERB, ALLOTMENT, FLOWER, CELASTRUS).note("Lands inside the guild with 45 Farming")),
 	MAX_CAPE_FARMING_GUILD(item(Location.FARMING_GUILD, "Max cape (Farming Guild)",
 		TravelKind.CAPE, TravelItem.MAX_CAPE)),
 	SPIRIT_TREE_FARMING_GUILD(spiritTree(Location.FARMING_GUILD, "Spirit tree (Farming Guild)")
@@ -133,7 +135,7 @@ public enum TravelMethod
 	HOUSE_PORTAL_BRIMHAVEN(housePortal(Location.BRIMHAVEN, HousePortal.BRIMHAVEN).primaryFor(FRUIT_TREE).then(JourneyStep.LEAVE_HOUSE)),
 	BRIMHAVEN_TABLET(item(Location.BRIMHAVEN, "Brimhaven teleport tablet",
 		TravelKind.TABLET, TravelItem.BRIMHAVEN_TABLET).primaryFor(FRUIT_TREE)),
-	CONSTRUCTION_CAPE_BRIMHAVEN(item(Location.BRIMHAVEN, "Construction cape (Brimhaven)",
+	CONSTRUCTION_CAPE_BRIMHAVEN(item(Location.BRIMHAVEN, "Construction cape or max cape (Brimhaven)",
 		TravelKind.CAPE, TravelItem.CONSTRUCTION_CAPE)),
 	SPIRIT_TREE_BRIMHAVEN(spiritTree(Location.BRIMHAVEN, "Spirit tree (Brimhaven)")
 		.requires(Requirement.unlock(Unlock.SPIRIT_TREE_BRIMHAVEN))),
@@ -175,9 +177,9 @@ public enum TravelMethod
 		.nexus(PortalNexus.Destination.KHARYRLL)),
 
 	// Ardougne farm (herb)
-	ARDOUGNE_CLOAK_FARM(item(Location.ARDOUGNE_FARM, "Ardougne cloak (farm)",
+	ARDOUGNE_CLOAK_FARM(item(Location.ARDOUGNE_FARM, "Ardougne cloak or max cape (farm)",
 		TravelKind.DIARY_ITEM, TravelItem.ARDOUGNE_CLOAK).primaryFor(HERB, ALLOTMENT, FLOWER)
-		.note("Cloak 2: 3 uses per day, cloak 3: 5, cloak 4: unlimited")),
+		.note("Cloak 2: 3 uses per day, cloak 3: 5, cloak 4 and Ardougne max cape: unlimited")),
 	SKILLS_NECKLACE_FISHING_GUILD(item(Location.ARDOUGNE_FARM, "Skills necklace (Fishing Guild)",
 		TravelKind.JEWELLERY, TravelItem.SKILLS_NECKLACE).jewelleryBox(JewelleryBoxTier.FANCY)),
 	MAX_CAPE_FISHING_GUILD(item(Location.ARDOUGNE_FARM, "Max cape (Fishing Guild)",
@@ -196,7 +198,7 @@ public enum TravelMethod
 	HOUSE_PORTAL_HOSIDIUS(housePortal(Location.HOSIDIUS, HousePortal.HOSIDIUS).then(JourneyStep.LEAVE_HOUSE)),
 	HOSIDIUS_TABLET(item(Location.HOSIDIUS, "Hosidius teleport tablet",
 		TravelKind.TABLET, TravelItem.HOSIDIUS_TABLET)),
-	CONSTRUCTION_CAPE_HOSIDIUS(item(Location.HOSIDIUS, "Construction cape (Hosidius)",
+	CONSTRUCTION_CAPE_HOSIDIUS(item(Location.HOSIDIUS, "Construction cape or max cape (Hosidius)",
 		TravelKind.CAPE, TravelItem.CONSTRUCTION_CAPE)),
 	KHAREDSTS_MEMOIRS_LANCALLIUMS(item(Location.HOSIDIUS,
 		"Book of the Dead / Kharedst's memoirs (Lunch by the Lancalliums)", TravelKind.ITEM, TravelItem.KHAREDSTS_MEMOIRS)
@@ -277,6 +279,19 @@ public enum TravelMethod
 		TravelKind.JEWELLERY, TravelItem.DIGSITE_PENDANT).primaryFor(HARDWOOD)
 		.then(JourneyStep.way("Leave the House on the Hill and head west to the hardwood trees, or take its magic mushtree to "
 			+ "Mushroom Meadow", "down the hill"))),
+
+	// Underwater seaweed: bank island north of Fossil Island, then Dive
+	DIGSITE_PENDANT_UNDERWATER(item(Location.FOSSIL_ISLAND_UNDERWATER, "Digsite pendant (Fossil Island)",
+		TravelKind.JEWELLERY, TravelItem.DIGSITE_PENDANT).primaryFor(SEAWEED)
+		// Lands upstairs; the first ride's tile marks the teleport before the patches load
+		.then(JourneyStep.exit("Leave the House on the Hill", "out of the House on the Hill",
+				new WorldPoint(3763, 3869, 1)),
+			JourneyStep.rideShortcut(74, "Rowboat",
+				"Teeth-grip the zipline from the House on the Hill to the bank island",
+				"Take the magic mushtree to the Museum Camp or walk north, then the rowboat out to sea to the bank island",
+				"zipline or rowboat to the bank island", new WorldPoint(3724, 3807, 0)),
+			JourneyStep.exit("Dive from the rowboat on the bank island, then swim south to the seaweed patches",
+				"dive", new WorldPoint(3763, 3899, 0)))),
 
 	// Locus Oasis (hardwood)
 	QUETZAL_COLOSSAL_WYRM(quetzal(Location.LOCUS_OASIS, "Quetzal whistle (Colossal Wyrm Remains)")

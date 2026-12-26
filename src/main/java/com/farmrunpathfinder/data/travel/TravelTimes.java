@@ -151,6 +151,9 @@ public final class TravelTimes
 		// Hardwoods and calquats, measured the same way. Fossil Island: on foot over the rope bridge, with its ladders
 		tiles(TravelMethod.DIGSITE_PENDANT_FOSSIL_ISLAND, 107);
 		extra(TravelMethod.DIGSITE_PENDANT_FOSSIL_ISLAND, 3);
+		// After the dive: swim from the anchor rope to the patches (estimate)
+		tiles(TravelMethod.DIGSITE_PENDANT_UNDERWATER, 14);
+		extra(TravelMethod.DIGSITE_PENDANT_UNDERWATER, 35);
 		tiles(TravelMethod.QUETZAL_COLOSSAL_WYRM, 38);
 		tiles(TravelMethod.TAI_BWO_WANNAI_TELEPORT, 35);
 		tiles(TravelMethod.FAIRY_RING_CKR, 107);
@@ -261,6 +264,8 @@ public final class TravelTimes
 		BANK_TILES.put(Location.YANILLE_HOPS, 33);
 		BANK_TILES.put(Location.ALDARIN_HOPS, 32);
 		BANK_TILES.put(Location.PRIFDDINAS, 42);
+		// Surface to the bank chest on the island, then dive back (estimate: 2D distance is the wrong plane)
+		BANK_TILES.put(Location.FOSSIL_ISLAND_UNDERWATER, 40);
 
 		// Bank booths and chests, from Shortest Path's bank list
 		BANK_POINTS.put(Location.CATHERBY, new WorldPoint(2807, 3441, 0));
@@ -276,6 +281,7 @@ public final class TravelTimes
 		BANK_POINTS.put(Location.YANILLE_HOPS, new WorldPoint(2613, 3092, 0));
 		BANK_POINTS.put(Location.ALDARIN_HOPS, new WorldPoint(1399, 2927, 0));
 		BANK_POINTS.put(Location.PRIFDDINAS, new WorldPoint(3256, 6106, 0));
+		BANK_POINTS.put(Location.FOSSIL_ISLAND_UNDERWATER, new WorldPoint(3766, 3899, 0));
 	}
 
 	private TravelTimes()

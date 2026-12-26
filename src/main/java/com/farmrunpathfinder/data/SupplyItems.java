@@ -38,6 +38,23 @@ public final class SupplyItems
 	/** Needed for fairy rings unless the Elite Lumbridge & Draynor diary is done. */
 	public static final int[] FAIRY_RING_STAFFS = {ItemID.DRAMEN_STAFF, ItemID.LUNAR_MOONCLAN_LIMINAL_STAFF};
 
+	/** Silklined first: it holds more of each herb. Open and closed both count. */
+	public static final int[] HERB_SACKS = {
+		ItemID.SLAYER_HERB_SACK_SILK, ItemID.SLAYER_HERB_SACK_SILK_OPEN, ItemID.SLAYER_HERB_SACK,
+		ItemID.SLAYER_HERB_SACK_OPEN
+	};
+	public static final int[] SILKLINED_HERB_SACKS = {ItemID.SLAYER_HERB_SACK_SILK, ItemID.SLAYER_HERB_SACK_SILK_OPEN};
+	public static final int[] OPEN_HERB_SACKS = {ItemID.SLAYER_HERB_SACK_OPEN, ItemID.SLAYER_HERB_SACK_SILK_OPEN};
+	public static final int[] CLOSED_HERB_SACKS = {ItemID.SLAYER_HERB_SACK, ItemID.SLAYER_HERB_SACK_SILK};
+
+	public static final int[] MEDALLION_OF_THE_DEEP = {ItemID.MEDALLION_OF_THE_DEEP};
+	public static final int[] FISHBOWL_HELMETS = {
+		ItemID.HUNDRED_PIRATE_DIVING_HELMET, ItemID.UPGRADED_DIVING_HELMET
+	};
+	public static final int[] DIVING_APPARATUS = {
+		ItemID.HUNDRED_PIRATE_DIVING_BACKPACK, ItemID.UPGRADED_DIVING_BACKPACK
+	};
+
 	public static final int[] RUNE_POUCHES = {
 		ItemID.BH_RUNE_POUCH, ItemID.BH_RUNE_POUCH_TROUVER, ItemID.DIVINE_RUNE_POUCH, ItemID.DIVINE_RUNE_POUCH_TROUVER
 	};

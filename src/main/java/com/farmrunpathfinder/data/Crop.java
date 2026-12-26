@@ -87,7 +87,11 @@ public enum Crop
 	CAMPHOR(PatchType.HARDWOOD, "Camphor", 66, ItemID.PLANTPOT_CAMPHOR_SAPLING, 640, 9, ItemID.WHITE_BERRIES, 10),
 	IRONWOOD(PatchType.HARDWOOD, "Ironwood", 80, ItemID.PLANTPOT_IRONWOOD_SAPLING, 640, 9, ItemID.CURRY_LEAF, 10),
 	ROSEWOOD(PatchType.HARDWOOD, "Rosewood", 92, ItemID.PLANTPOT_ROSEWOOD_SAPLING, 640, 10, ItemID.DRAGONFRUIT, 8),
-	CALQUAT(PatchType.CALQUAT, "Calquat", 72, ItemID.PLANTPOT_CALQUAT_SAPLING, 160, 9, ItemID.POISONIVY_BERRIES, 8);
+	CALQUAT(PatchType.CALQUAT, "Calquat", 72, ItemID.PLANTPOT_CALQUAT_SAPLING, 160, 9, ItemID.POISONIVY_BERRIES, 8),
+	// Mernia protects each underwater patch for 200 numulites (wiki: Mernia)
+	SEAWEED(PatchType.SEAWEED, "Giant seaweed", 23, ItemID.SEAWEED_SEED, 10, 5, ItemID.FOSSIL_NUMULITE, 200),
+	// Taylor protects it for 8 potato cacti (wiki: Celastrus sapling)
+	CELASTRUS(PatchType.CELASTRUS, "Celastrus", 85, ItemID.PLANTPOT_CELASTRUS_TREE_SAPLING, 160, 6, ItemID.CACTUS_POTATO, 8);
 
 	/**
 	 * Minutes for one fruit to regrow on a grown fruit tree. RuneLite uses 45; the wiki says 40

@@ -15,7 +15,7 @@ public enum FairyRingAccess
 {
 	/** The ring next to the stop just finished, walking the same distance as arriving there by ring. */
 	NEARBY("Fairy ring by the last stop", "from the ring by the last stop", 0),
-	// Every cloak tier teleports to the Monastery as often as wanted
+	// Every cloak tier and the Ardougne max cape teleport to the Monastery as often as wanted
 	ARDOUGNE_CLOAK("Ardougne cloak (Monastery), ring DJP", "from DJP by Ardougne cloak", 51,
 		TravelItem.ARDOUGNE_CLOAK,
 		TravelItem.ARDOUGNE_CLOAK_1),

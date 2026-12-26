@@ -51,11 +51,11 @@ public final class PatchStatusText
 				{
 					return crop + " - ready to pick";
 				}
-				if (type.bearsFruit())
+				if (type.harvestsBeforeClear())
 				{
-					final int fruit = p.getStage();
-					final String count = crop + " - " + fruit + " fruit";
-					return fruit < p.getStages() - 1 && p.getDoneAt() > now
+					final int left = p.getStage();
+					final String count = crop + " - " + left + (type == PatchType.CELASTRUS ? " bark" : " fruit");
+					return type.bearsFruit() && left < p.getStages() - 1 && p.getDoneAt() > now
 						? count + " (full in " + duration(p.getDoneAt() - now) + ")"
 						: count;
 				}

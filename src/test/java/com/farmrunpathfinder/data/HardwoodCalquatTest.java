@@ -39,6 +39,35 @@ public class HardwoodCalquatTest
 	}
 
 	@Test
+	public void seaweedGrowsThenIsPicked()
+	{
+		decodes(PatchType.SEAWEED, 3, null, PatchState.EMPTY, 0);
+		decodes(PatchType.SEAWEED, 4, Crop.SEAWEED, PatchState.GROWING, 0);
+		decodes(PatchType.SEAWEED, 7, Crop.SEAWEED, PatchState.GROWING, 3);
+		decodes(PatchType.SEAWEED, 8, Crop.SEAWEED, PatchState.HARVESTABLE, 0);
+		decodes(PatchType.SEAWEED, 10, Crop.SEAWEED, PatchState.HARVESTABLE, 2);
+		decodes(PatchType.SEAWEED, 11, Crop.SEAWEED, PatchState.DISEASED, 1);
+		decodes(PatchType.SEAWEED, 14, Crop.SEAWEED, PatchState.DEAD, 1);
+		assertFalse(PatchType.SEAWEED.isHealthChecked());
+		assertTrue(PatchType.SEAWEED.isProtectable());
+		assertEquals(40, Crop.SEAWEED.getGrowthMinutes());
+	}
+
+	@Test
+	public void celastrusIsCheckedThenBarkIsPicked()
+	{
+		decodes(PatchType.CELASTRUS, 8, Crop.CELASTRUS, PatchState.GROWING, 0);
+		decodes(PatchType.CELASTRUS, 13, Crop.CELASTRUS, PatchState.CHECK_HEALTH, 5);
+		decodes(PatchType.CELASTRUS, 14, Crop.CELASTRUS, PatchState.HARVESTABLE, 3);
+		decodes(PatchType.CELASTRUS, 17, Crop.CELASTRUS, PatchState.HARVESTABLE, 0);
+		decodes(PatchType.CELASTRUS, 28, Crop.CELASTRUS, PatchState.STUMP, 0);
+		assertTrue(PatchType.CELASTRUS.isHealthChecked());
+		assertTrue(PatchType.CELASTRUS.harvestsBeforeClear());
+		assertEquals(800, Crop.CELASTRUS.getGrowthMinutes());
+		assertEquals(8, Crop.CELASTRUS.getPaymentQuantity());
+	}
+
+	@Test
 	public void fossilIslandVarbitsAreNotReadOnItsStairs()
 	{
 		assertTrue(Patch.FOSSIL_ISLAND_HARDWOOD_EAST.isInBounds(new WorldPoint(3715, 3835, 0)));

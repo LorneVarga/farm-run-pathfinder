@@ -26,6 +26,40 @@ public final class PatchStateDecoder
 		TABLES.put(PatchType.HOPS, hopsTable());
 		TABLES.put(PatchType.HARDWOOD, hardwoodTable());
 		TABLES.put(PatchType.CALQUAT, calquatTable());
+		TABLES.put(PatchType.SEAWEED, seaweedTable());
+		TABLES.put(PatchType.CELASTRUS, celastrusTable());
+	}
+
+	/** RuneLite's CELASTRUS: check-health, then bark (3 down to 1), then chop, then stump. */
+	private static DecodedPatch[] celastrusTable()
+	{
+		final Table t = new Table();
+		t.weedsBeingRaked(0, 3);
+		t.overgrown(4, 7);
+		t.counting(8, 12, Crop.CELASTRUS, PatchState.GROWING, 8);
+		t.single(13, Crop.CELASTRUS, PatchState.CHECK_HEALTH, Crop.CELASTRUS.getStages() - 1);
+		t.single(14, Crop.CELASTRUS, PatchState.HARVESTABLE, 3);
+		t.single(15, Crop.CELASTRUS, PatchState.HARVESTABLE, 2);
+		t.single(16, Crop.CELASTRUS, PatchState.HARVESTABLE, 1);
+		t.single(17, Crop.CELASTRUS, PatchState.HARVESTABLE, 0);
+		t.counting(18, 22, Crop.CELASTRUS, PatchState.DISEASED, 17);
+		t.counting(23, 27, Crop.CELASTRUS, PatchState.DEAD, 22);
+		t.single(28, Crop.CELASTRUS, PatchState.STUMP, 0);
+		t.overgrown(29, 255);
+		return t.values;
+	}
+
+	/** RuneLite's SEAWEED (giant seaweed): harvestable counts up (0-2). */
+	private static DecodedPatch[] seaweedTable()
+	{
+		final Table t = new Table();
+		t.weedsBeingRaked(0, 3);
+		t.counting(4, 7, Crop.SEAWEED, PatchState.GROWING, 4);
+		t.counting(8, 10, Crop.SEAWEED, PatchState.HARVESTABLE, 8);
+		t.counting(11, 13, Crop.SEAWEED, PatchState.DISEASED, 10);
+		t.counting(14, 16, Crop.SEAWEED, PatchState.DEAD, 13);
+		t.overgrown(17, 255);
+		return t.values;
 	}
 
 	private PatchStateDecoder()

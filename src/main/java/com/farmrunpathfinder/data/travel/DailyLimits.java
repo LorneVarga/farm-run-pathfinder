@@ -9,8 +9,8 @@ import net.runelite.api.gameval.VarbitID;
 
 /**
  * Diary teleports limited to a number of uses per day (wiki, checked 2026-10-10): Ardougne cloak 2 (3) and 3 (5)
- * to the farm, and Explorer's ring 2 (3) to the cabbage patch. Higher tiers are unlimited. (Rada's blessing 3
- * also has 3 a day to Mount Karuulm, but nobody spends those on a farm run, so it isn't tracked.)
+ * to the farm, and Explorer's ring 2 (3) to the cabbage patch. Cloak 4 and the Ardougne max cape are unlimited.
+ * (Rada's blessing 3 also has 3 a day to Mount Karuulm, but nobody spends those on a farm run, so it isn't tracked.)
  */
 public final class DailyLimits
 {
@@ -46,7 +46,7 @@ public final class DailyLimits
 		switch (method)
 		{
 			case ARDOUGNE_CLOAK_FARM:
-				if (holds.test(ItemID.ARDY_CAPE_ELITE))
+				if (holds.test(ItemID.ARDY_CAPE_ELITE) || holds.test(ItemID.SKILLCAPE_MAX_ARDY))
 				{
 					return null;
 				}

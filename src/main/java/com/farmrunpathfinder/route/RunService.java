@@ -8,6 +8,7 @@ import com.farmrunpathfinder.data.Patch;
 import com.farmrunpathfinder.data.PatchPoints;
 import com.farmrunpathfinder.data.travel.BankTeleport;
 import com.farmrunpathfinder.data.travel.Spell;
+import com.farmrunpathfinder.data.travel.TravelItem;
 import com.farmrunpathfinder.data.travel.TravelTimes;
 import com.farmrunpathfinder.data.travel.WalkGrid;
 import com.farmrunpathfinder.run.RunTimings;
@@ -202,6 +203,16 @@ public class RunService
 				bankStops.addAll(banked.stops);
 			}
 		}
+		// Starting at seaweed: take only what the dive needs, then bank on the island for the rest of the run
+		if (!route.getStops().isEmpty() && route.getStops().get(0).getLocation() == Location.FOSSIL_ISLAND_UNDERWATER
+			&& route.getStops().size() > 1)
+		{
+			final Banked split = seaweedFirst(config, access, holdings, selection, route, bankStops);
+			route = split.route;
+			supplies = split.first;
+			bankStops.clear();
+			bankStops.addAll(split.stops);
+		}
 
 		final Map<Location, List<String>> objectives = new EnumMap<>(Location.class);
 		for (Patch patch : selection.getPatches())
@@ -378,6 +389,42 @@ public class RunService
 			first.getSlots(), Collections.unmodifiableMap(plantings), first.getStaffSwaps()), bankStops);
 	}
 
+	/**
+	 * Seaweed first: the start inventory is only the dive, then the island chest restocks for the rest of the run.
+	 */
+	private Banked seaweedFirst(RunConfig config, AccessSnapshot access, Holdings holdings, RunSelection selection,
+		Route route, List<BankStop> existing)
+	{
+		final List<RouteStop> stops = route.getStops();
+		final SupplyPlan first = part(config, access, holdings, selection, stops.subList(0, 1), route);
+		int restEnd = stops.size();
+		final List<BankStop> kept = new ArrayList<>();
+		for (BankStop bank : existing)
+		{
+			if (bank.getAfterStop() == 0)
+			{
+				continue;
+			}
+			kept.add(bank);
+			restEnd = Math.min(restEnd, bank.getAfterStop() + 1);
+		}
+		final SupplyPlan rest = part(config, access, first.leftAfter(holdings), selection, stops.subList(1, restEnd),
+			route);
+		final List<BankStop> banks = new ArrayList<>();
+		banks.add(new BankStop(0, Location.FOSSIL_ISLAND_UNDERWATER, rest, null));
+		banks.addAll(kept);
+		final Map<Patch, Crop> plantings = new EnumMap<>(Patch.class);
+		plantings.putAll(first.getPlantings());
+		plantings.putAll(rest.getPlantings());
+		for (BankStop bank : kept)
+		{
+			plantings.putAll(bank.getSupplies().getPlantings());
+		}
+		return new Banked(route, new SupplyPlan(first.getLines(), first.getPatchCounts(), first.getNotDue(),
+			first.getTravelPlan(), first.getWarnings(), first.getCoins(), first.getRuneSummary(), first.getSlots(),
+			Collections.unmodifiableMap(plantings), first.getStaffSwaps()), banks);
+	}
+
 	/** The supplies for some of the route's stops on their own. */
 	private SupplyPlan part(RunConfig config, AccessSnapshot access, Holdings holdings, RunSelection selection,
 		List<RouteStop> stops, Route route)
@@ -443,9 +490,13 @@ public class RunService
 		{
 			return before;
 		}
-		final int[] ids = trip.getMethod().getItem().getItemIds();
+		final TravelItem tripItem = trip.getMethod().getItem() == TravelItem.CONSTRUCTION_CAPE
+			&& holdings.countAny(TravelItem.CONSTRUCTION_CAPE.getItemIds()) == 0
+			&& holdings.countAny(TravelItem.MAX_CAPE.getItemIds()) > 0
+			? TravelItem.MAX_CAPE : trip.getMethod().getItem();
+		final int[] ids = tripItem.getItemIds();
 		final List<SupplyLine> lines = new ArrayList<>(before.getLines());
-		lines.add(new SupplyLine(SupplyLine.Group.TRAVEL, trip.getMethod().getItem().getDisplayName()
+		lines.add(new SupplyLine(SupplyLine.Group.TRAVEL, tripItem.getDisplayName()
 			+ " (bank at the Farming Guild)", 1, holdings.countAny(ids), holdings.carriedOnly().countAny(ids),
 			holdings.where(ids), "To bank partway at the Farming Guild, by its seed vault", 1, false, null, ids));
 		return new SupplyPlan(lines, before.getPatchCounts(), before.getNotDue(), before.getTravelPlan(),

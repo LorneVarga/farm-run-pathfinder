@@ -72,6 +72,11 @@ public final class PatchPoints
 		set(new WorldPoint(1687, 2972, 0), Patch.LOCUS_OASIS_HARDWOOD);
 		set(new WorldPoint(2796, 3101, 0), Patch.TAI_BWO_WANNAI_CALQUAT);
 		set(new WorldPoint(1367, 3032, 0), Patch.KASTORI_CALQUAT);
+		// Cache object origins (30500 / 30501), plane 1 underwater
+		set(new WorldPoint(3733, 10273, 1), Patch.FOSSIL_ISLAND_SEAWEED_NORTH);
+		set(new WorldPoint(3733, 10267, 1), Patch.FOSSIL_ISLAND_SEAWEED_SOUTH);
+		// Cache object tile (farm-run-autopilot atlas)
+		set(new WorldPoint(1244, 3750, 0), Patch.FARMING_GUILD_CELASTRUS);
 	}
 
 	private static void set(WorldPoint point, Patch... patches)

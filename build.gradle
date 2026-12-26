@@ -34,6 +34,12 @@ tasks.withType(JavaCompile).configureEach {
 	options.release.set(11)
 }
 
+tasks.named('jar', Jar) {
+	from('runelite-plugin.properties')
+	archiveFileName.set('farm-run-pathfinder.jar')
+	destinationDirectory.set(file('/mnt/c/Users/matfr/.runelite/sideloaded-plugins'))
+}
+
 tasks.register('run', JavaExec) {
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = pluginMainClass

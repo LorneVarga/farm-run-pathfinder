@@ -34,6 +34,12 @@ class Navigator
 	private static final int LANDED_NEAR_TILES = 150;
 	/** A journey step's walk is done this close to where it goes. */
 	private static final int JOURNEY_NEAR_TILES = 4;
+	/** House on the Hill zipline to the bank island (74 Agility). */
+	private static final WorldPoint FOSSIL_ZIPLINE = new WorldPoint(3765, 3883, 0);
+	/** Bank chest island north of Fossil Island, where the seaweed dive starts. */
+	private static final WorldPoint BANK_ISLAND = new WorldPoint(3766, 3899, 0);
+	/** The bank island is small; this covers the rowboat, chest and zipline landing. */
+	private static final int BANK_ISLAND_TILES = 12;
 	/** A teleport landing this close to a journey's first step counts as having arrived in the area. */
 	private static final int FIRST_STEP_LANDING_TILES = 60;
 	/** The quetzal that flies between Varlamore landing pads, matched by name. */
@@ -192,9 +198,13 @@ class Navigator
 		{
 			teleported = true;
 		}
-		else if (teleported && journeyStepDone(journeyStep(stop), previous, position))
+		else if (teleported)
 		{
-			journeyStep++;
+			// The zipline from the house lands on the bank island, so more than one ride can be done at once
+			while (journeyStepDone(journeyStep(stop), previous, position))
+			{
+				journeyStep++;
+			}
 		}
 		final JourneyStep step = journeyStep(stop);
 		return !teleported ? stop.describeWay() + " to " + stop.getLocation().getDisplayName()
@@ -267,7 +277,11 @@ class Navigator
 			return RENU;
 		}
 		final JourneyStep step = journeyStep(stop);
-		return step != null ? step.getNpc() : null;
+		if (step == null || onShortcut(step))
+		{
+			return null;
+		}
+		return step.getNpc();
 	}
 
 	/**
@@ -385,17 +399,38 @@ class Navigator
 		}
 		if (step.getKind() == JourneyStep.Kind.RIDE)
 		{
-			return jumped(from, to);
+			// Teeth-grip from the house also counts as leaving it, so the island ride is already done on landing
+			return jumped(from, to) || arrivedOnBankIsland(step, to);
 		}
 		final WorldPoint target = journeyTarget(step);
 		return target != null && target.getPlane() == to.getPlane() && target.distanceTo2D(to) <= JOURNEY_NEAR_TILES;
 	}
 
-	/** Where a journey step happens: its NPC's spot once loaded, otherwise the expected spot. */
+	/** Where a journey step happens: the zipline when they can use it, the NPC once loaded, otherwise the expected spot. */
 	private WorldPoint journeyTarget(JourneyStep step)
 	{
+		if (onShortcut(step))
+		{
+			return FOSSIL_ZIPLINE;
+		}
 		final NPC npc = step.getNpc() != null ? scene.transferNpc(step.getNpc()) : null;
 		return npc != null ? npc.getWorldLocation() : step.getAt();
+	}
+
+	/** Already standing on the bank island, and this ride is the way there rather than the dive. */
+	private static boolean arrivedOnBankIsland(JourneyStep step, WorldPoint to)
+	{
+		final WorldPoint at = step.getAt();
+		final boolean fossilRide = at != null && at.getX() >= 3700 && at.getX() <= 3800
+			&& at.getY() >= 3800 && at.getY() <= 3910;
+		return fossilRide && !"dive".equals(step.getBrief()) && to.getPlane() == BANK_ISLAND.getPlane()
+			&& BANK_ISLAND.distanceTo2D(to) <= BANK_ISLAND_TILES;
+	}
+
+	/** This ride's Agility shortcut is available, so the way round (and its NPC) is unused. */
+	private boolean onShortcut(JourneyStep step)
+	{
+		return step.getWithout() != null && client.getBoostedSkillLevel(Skill.AGILITY) >= step.getAgility();
 	}
 
 	/** After teleporting: the way on from the landing spot, e.g. "Walk to the Troll Stronghold herb patch". */

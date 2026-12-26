@@ -278,7 +278,7 @@ public final class RoutePlanner
 		final int start = standingAt >= 0 ? standingAt : chosenStart >= 0 ? chosenStart : fromStop >= 0 ? fromStop
 			: walkFirst;
 
-		final int[] order;
+		int[] order;
 		switch (config.getRouteMode())
 		{
 			case META:
@@ -292,6 +292,11 @@ public final class RoutePlanner
 					? exactOrder(firstLeg, legs, endCost, start)
 					: nearestNeighbourThenImprove(firstLeg, legs, endCost, start);
 				break;
+		}
+		// Harvesting seaweed fills the inventory and there is no leprechaun underwater: do it last, unless already there
+		if (start < 0 || stops.get(start) != Location.FOSSIL_ISLAND_UNDERWATER)
+		{
+			order = seaweedLast(stops, order);
 		}
 
 		final Leg[] chosen = spendCharges(stops, order, firstLeg[order[0]], legs);
@@ -527,6 +532,29 @@ public final class RoutePlanner
 			order[i++] = order[j];
 			order[j--] = tmp;
 		}
+	}
+
+	/** Seaweed at the end, so the rest of the run's items can be banked before diving. */
+	static int[] seaweedLast(List<Location> stops, int[] order)
+	{
+		int at = -1;
+		for (int i = 0; i < order.length; i++)
+		{
+			if (stops.get(order[i]) == Location.FOSSIL_ISLAND_UNDERWATER)
+			{
+				at = i;
+				break;
+			}
+		}
+		if (at < 0 || at == order.length - 1)
+		{
+			return order;
+		}
+		final int[] moved = new int[order.length];
+		System.arraycopy(order, 0, moved, 0, at);
+		System.arraycopy(order, at + 1, moved, at, order.length - at - 1);
+		moved[order.length - 1] = order[at];
+		return moved;
 	}
 
 	/** Stops in the given preferred order; anything missing goes at the end. The start goes first if set. */
@@ -837,9 +865,10 @@ public final class RoutePlanner
 				}
 				break;
 			case BALLOON:
-				// Only from a stop with a basket by it (the Grand Tree after Gnome Stronghold); one normal log a flight
+				// Only from a stop with a basket by it (the Grand Tree after Gnome Stronghold); one normal log a flight.
+				// Skip it when a house portal or construction/max cape already reaches this stop.
 				final Integer basketWalk = from == null ? null : TravelTimes.balloonTiles(from);
-				if (basketWalk != null)
+				if (basketWalk != null && !housePortalReaches(method.getDestination()))
 				{
 					options.add(new Option(method, Departure.DIRECT,
 						basketWalk * SECONDS_PER_TILE + TravelTimes.BALLOON + walk, "to the basket " + basketWalk
@@ -938,6 +967,27 @@ public final class RoutePlanner
 	private static String learnedNote(double seconds, double estimate)
 	{
 		return Math.abs(seconds - estimate) < 0.5 ? "" : " (your times: " + round(seconds) + ")";
+	}
+
+	/** House portal or construction/max cape can land at this stop. Cape house-portal teles ignore where the house is. */
+	private boolean housePortalReaches(Location to)
+	{
+		for (TravelMethod method : TravelMethod.values())
+		{
+			if (method.getDestination() != to || !access.missingFor(method).isEmpty())
+			{
+				continue;
+			}
+			if (method.getKind() == TravelKind.HOUSE_PORTAL && canTeleportHome())
+			{
+				return true;
+			}
+			if (method.getItem() == TravelItem.CONSTRUCTION_CAPE && owns(TravelItem.CONSTRUCTION_CAPE))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Teleport to House by a cape, a tablet, or the spell (switching spellbook first if it's another book). */
@@ -1100,6 +1150,12 @@ public final class RoutePlanner
 	/** Held, with a charge to spare, and not already used up earlier in this run. */
 	private boolean owns(TravelItem item)
 	{
+		if (item == TravelItem.CONSTRUCTION_CAPE)
+		{
+			return (holdings.countAny(TravelItem.CONSTRUCTION_CAPE.getItemIds()) > 0
+				|| holdings.countAny(TravelItem.MAX_CAPE.getItemIds()) > 0)
+				&& startCharges.hasCharge(item) && !usedUp.contains(item);
+		}
 		return holdings.countAny(item.getItemIds()) > 0 && startCharges.hasCharge(item) && !usedUp.contains(item);
 	}
 

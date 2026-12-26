@@ -82,6 +82,21 @@ public class StepAdvisorTest
 	}
 
 	@Test
+	public void celastrusBarkIsPickedBeforeClearing()
+	{
+		final Patch p = Patch.FARMING_GUILD_CELASTRUS;
+		final StepAdvisor.PatchGoal goal = new StepAdvisor.PatchGoal(p, Crop.CELASTRUS, "Celastrus sapling",
+			Compost.ULTRACOMPOST, true, "8 x Potato cactus (noted is fine)", false, false, false, true);
+		assertEquals(StepAdvisor.Action.CHECK_HEALTH,
+			action(goal, live(p, Crop.CELASTRUS, PatchState.CHECK_HEALTH, 5)));
+		assertEquals("Pick the celastrus bark (3 left)",
+			StepAdvisor.advise(goal, live(p, Crop.CELASTRUS, PatchState.HARVESTABLE, 3)).getText());
+		assertEquals(StepAdvisor.Action.PICK, action(goal, live(p, Crop.CELASTRUS, PatchState.HARVESTABLE, 3)));
+		assertEquals(StepAdvisor.Action.CHOP, action(goal, live(p, Crop.CELASTRUS, PatchState.HARVESTABLE, 0)));
+		assertEquals(StepAdvisor.Action.DIG_STUMP, action(goal, live(p, Crop.CELASTRUS, PatchState.STUMP, 0)));
+	}
+
+	@Test
 	public void objectivesAreShort()
 	{
 		assertEquals("Herb: harvest guam and plant ranarr", StepAdvisor.objectives(Patch.CATHERBY_HERB,

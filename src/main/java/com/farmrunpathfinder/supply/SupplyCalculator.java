@@ -195,8 +195,10 @@ public final class SupplyCalculator
 		payments.forEach((id, qty) ->
 		{
 			final String name = itemName.apply(id) + (config.isPayWithNotes() ? " (noted)" : "");
+			// Numulites stack, noted or not
+			final int slots = id == ItemID.FOSSIL_NUMULITE || config.isPayWithNotes() ? 1 : qty;
 			lines.add(line(SupplyLine.Group.PAYMENTS, name, qty, holdings, carried,
-				"Gardener protection payment", config.isPayWithNotes() ? 1 : qty, id).usedUp());
+				"Gardener protection payment", slots, id).usedUp());
 		});
 
 		// Travel, following the route
@@ -257,7 +259,11 @@ public final class SupplyCalculator
 				}
 				if (method.getItem() != null)
 				{
-					travelItems.merge(method.getItem(), 1, Integer::sum);
+					final TravelItem item = method.getItem() == TravelItem.CONSTRUCTION_CAPE
+						&& holdings.countAny(TravelItem.CONSTRUCTION_CAPE.getItemIds()) == 0
+						&& holdings.countAny(TravelItem.MAX_CAPE.getItemIds()) > 0
+						? TravelItem.MAX_CAPE : method.getItem();
+					travelItems.merge(item, 1, Integer::sum);
 					if (ChargeBudget.chargesUnknown(method.getItem(), holdings))
 					{
 						warnings.add("Check your " + method.getItem().getDisplayName().toLowerCase()
@@ -331,6 +337,10 @@ public final class SupplyCalculator
 		// swapped on the way, below.
 		final boolean secateursWanted = config.isRecommendEquipmentBoosts() && boosted > 0;
 		final List<Wearable> extras = new ArrayList<>();
+		if (patchCounts.getOrDefault(PatchType.SEAWEED, 0) > 0)
+		{
+			extras.addAll(divingGear(holdings, warnings));
+		}
 		if (fairyStaff)
 		{
 			extras.add(new Wearable(Wearable.FAIRY_RING_STAFF, TravelItem.WearSlot.WEAPON, Wearable.NEEDED, 0,
@@ -385,6 +395,10 @@ public final class SupplyCalculator
 		{
 			lines.add(line(SupplyLine.Group.TRAVEL, "Logs", balloonFlights, holdings, carried,
 				"The hot air balloon takes one normal log a flight", 1, ItemID.LOGS).usedUp());
+		}
+		if (patchCounts.getOrDefault(PatchType.SEAWEED, 0) > 0)
+		{
+			lines.addAll(divingLines(holdings, carried, wear, itemName));
 		}
 		if (fairyStaff)
 		{
@@ -467,6 +481,11 @@ public final class SupplyCalculator
 			lines.add(changeIn(line(SupplyLine.Group.TOOLS, "Axe", 1, holdings, carried,
 				"To chop grown trees (pay-to-clear is off)", 1, SupplyItems.AXES), PROTECTION));
 		}
+		final SupplyLine herbSack = herbSack(patches, holdings, carried);
+		if (herbSack != null)
+		{
+			lines.add(herbSack);
+		}
 		lines.addAll(compostLines(compost, holdings, carried, warnings));
 
 		// Optional
@@ -524,6 +543,12 @@ public final class SupplyCalculator
 		if (slots > INVENTORY_SLOTS)
 		{
 			warnings.add("Needs about " + slots + " inventory slots, more than " + INVENTORY_SLOTS + ".");
+		}
+		if (config.getOutfit() == Outfit.GRACEFUL && holdings.countAny(SupplyItems.MEDALLION_OF_THE_DEEP) == 0
+			&& holdings.countAny(SupplyItems.DIVING_APPARATUS) > 0
+			&& patchCounts.getOrDefault(PatchType.SEAWEED, 0) > 0)
+		{
+			warnings.add("The diving apparatus is a backpack, so it can't be worn with a Graceful cape");
 		}
 		// Filling up mid-run is said at the patch when it happens ("Inventory full: note produce..."), not here
 
@@ -663,6 +688,9 @@ public final class SupplyCalculator
 		/** The dramen or lunar staff, wielded for fairy rings. */
 		static final Object FAIRY_RING_STAFF = "fairy ring staff";
 		static final Object MAGIC_SECATEURS = "magic secateurs";
+		static final Object MEDALLION = "medallion of the deep";
+		static final Object DIVING_HELMET = "fishbowl helmet";
+		static final Object DIVING_APPARATUS = "diving apparatus";
 		/**
 		 * One inventory slot in {@link #value}: twelfths, so a rune pouch's share of a slot (1/2, 1/3, 1/4) is whole.
 		 * Magic secateurs are worth 1, below any staff (elzerma: secateurs last).
@@ -837,6 +865,77 @@ public final class SupplyCalculator
 	private static TravelItem.WearSlot runeItemSlot(int id)
 	{
 		return SupplyItems.RUNE_TOMES.contains(id) ? TravelItem.WearSlot.SHIELD : TravelItem.WearSlot.WEAPON;
+	}
+
+	/**
+	 * Medallion of the Deep in the neck, or a fishbowl helmet and diving apparatus if none is owned.
+	 */
+	private static List<Wearable> divingGear(Holdings holdings, List<String> warnings)
+	{
+		if (holdings.countAny(SupplyItems.MEDALLION_OF_THE_DEEP) > 0)
+		{
+			return Collections.singletonList(new Wearable(Wearable.MEDALLION, TravelItem.WearSlot.NECK, Wearable.NEEDED, 0,
+				wornAny(holdings, SupplyItems.MEDALLION_OF_THE_DEEP)));
+		}
+		if (holdings.countAny(SupplyItems.FISHBOWL_HELMETS) > 0 && holdings.countAny(SupplyItems.DIVING_APPARATUS) > 0)
+		{
+			final List<Wearable> gear = new ArrayList<>();
+			gear.add(new Wearable(Wearable.DIVING_HELMET, TravelItem.WearSlot.HEAD, Wearable.NEEDED, 0,
+				wornAny(holdings, SupplyItems.FISHBOWL_HELMETS)));
+			gear.add(new Wearable(Wearable.DIVING_APPARATUS, TravelItem.WearSlot.CAPE, Wearable.NEEDED, 0,
+				wornAny(holdings, SupplyItems.DIVING_APPARATUS)));
+			return gear;
+		}
+		warnings.add("Seaweed patches: take a Medallion of the Deep, or a fishbowl helmet and diving apparatus");
+		return Collections.emptyList();
+	}
+
+	private static List<SupplyLine> divingLines(Holdings holdings, Holdings carried,
+		Map<TravelItem.WearSlot, Object> wear, IntFunction<String> itemName)
+	{
+		final List<SupplyLine> lines = new ArrayList<>();
+		if (holdings.countAny(SupplyItems.MEDALLION_OF_THE_DEEP) > 0)
+		{
+			final boolean worn = wear.get(TravelItem.WearSlot.NECK) == Wearable.MEDALLION;
+			final SupplyLine line = line(SupplyLine.Group.TRAVEL, "Medallion of the Deep", 1, holdings, carried,
+				worn ? "Wear it to breathe underwater: no inventory slot"
+					: "Needed to breathe underwater",
+				worn ? 0 : 1, SupplyItems.MEDALLION_OF_THE_DEEP);
+			lines.add(worn ? line.worn() : line);
+			return lines;
+		}
+		if (holdings.countAny(SupplyItems.FISHBOWL_HELMETS) > 0 && holdings.countAny(SupplyItems.DIVING_APPARATUS) > 0)
+		{
+			final boolean helmetWorn = wear.get(TravelItem.WearSlot.HEAD) == Wearable.DIVING_HELMET;
+			final SupplyLine helmet = line(SupplyLine.Group.TRAVEL, itemName.apply(SupplyItems.FISHBOWL_HELMETS[0]), 1,
+				holdings, carried, helmetWorn ? "Wear it: no inventory slot" : "Needed to breathe underwater",
+				helmetWorn ? 0 : 1, SupplyItems.FISHBOWL_HELMETS);
+			lines.add(helmetWorn ? helmet.worn() : helmet);
+			final boolean apparatusWorn = wear.get(TravelItem.WearSlot.CAPE) == Wearable.DIVING_APPARATUS;
+			final SupplyLine apparatus = line(SupplyLine.Group.TRAVEL, "Diving apparatus", 1, holdings, carried,
+				apparatusWorn ? "Wear it: no inventory slot" : "Needed to breathe underwater",
+				apparatusWorn ? 0 : 1, SupplyItems.DIVING_APPARATUS);
+			lines.add(apparatusWorn ? apparatus.worn() : apparatus);
+		}
+		return lines;
+	}
+
+	/** A herb sack you own, when the run has herb patches. Silklined first. */
+	private static SupplyLine herbSack(List<Patch> patches, Holdings holdings, Holdings carried)
+	{
+		boolean herbs = false;
+		for (Patch patch : patches)
+		{
+			herbs |= patch.getType() == PatchType.HERB;
+		}
+		if (!herbs || holdings.countAny(SupplyItems.HERB_SACKS) == 0)
+		{
+			return null;
+		}
+		final boolean silk = holdings.countAny(SupplyItems.SILKLINED_HERB_SACKS) > 0;
+		return line(SupplyLine.Group.TOOLS, silk ? "Silklined herb sack" : "Herb sack", 1, holdings, carried,
+			"Open it so grimy herbs go in as you pick", 1,
+			silk ? SupplyItems.SILKLINED_HERB_SACKS : SupplyItems.HERB_SACKS);
 	}
 
 	private static boolean wornAny(Holdings holdings, int[] ids)

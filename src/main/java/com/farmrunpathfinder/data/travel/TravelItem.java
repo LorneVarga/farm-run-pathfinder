@@ -43,9 +43,9 @@ public enum TravelItem
 	EXPLORERS_RING("Explorer's ring 2/3/4",
 		needs(Requirement.diary(AchievementDiary.LUMBRIDGE_DRAYNOR, AchievementDiary.Tier.MEDIUM)),
 		ItemID.LUMBRIDGE_RING_MEDIUM, ItemID.LUMBRIDGE_RING_HARD, ItemID.LUMBRIDGE_RING_ELITE),
-	ARDOUGNE_CLOAK("Ardougne cloak 2/3/4",
+	ARDOUGNE_CLOAK("Ardougne cloak 2/3/4 or Ardougne max cape",
 		needs(Requirement.diary(AchievementDiary.ARDOUGNE, AchievementDiary.Tier.MEDIUM)),
-		ItemID.ARDY_CAPE_MEDIUM, ItemID.ARDY_CAPE_HARD, ItemID.ARDY_CAPE_ELITE),
+		ItemID.ARDY_CAPE_MEDIUM, ItemID.ARDY_CAPE_HARD, ItemID.ARDY_CAPE_ELITE, ItemID.SKILLCAPE_MAX_ARDY),
 	/** Teleports to Kandarin Monastery only; the higher cloaks above also reach the farm. */
 	ARDOUGNE_CLOAK_1("Ardougne cloak 1",
 		needs(Requirement.diary(AchievementDiary.ARDOUGNE, AchievementDiary.Tier.EASY)), ItemID.ARDY_CAPE_EASY),
@@ -116,6 +116,7 @@ public enum TravelItem
 	 */
 	public enum WearSlot
 	{
+		HEAD,
 		RING,
 		NECK,
 		CAPE,

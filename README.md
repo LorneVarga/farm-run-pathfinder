@@ -1,13 +1,13 @@
 # Farm Run Pathfinder
 
 Plans and guides whole farming runs: trees, fruit trees, herbs, allotments, flowers, hops, hardwoods (Fossil Island and
-Locus Oasis) and calquats. It shows what's due, the fastest route, exactly what to bring, and what to do at every patch,
+Locus Oasis), calquats, seaweed and celastrus. It shows what's due, the fastest route, exactly what to bring, and what to do at every patch,
 with a [Shortest Path](https://github.com/Skretzo/shortest-path) line for every step.
 
 It's a fork of [Farm Run Autopilot](https://github.com/elzerma/farm-run-autopilot) by elzerma (BSD 2-Clause), who wrote
 most of it. What's different here:
 
-- **Hardwoods and calquats** in the same run as everything else.
+- **Hardwoods, calquats, seaweed and celastrus** in the same run as everything else.
 - **A line for every step, teleports included.** Before a teleport, Shortest Path shows the way by the kind of travel the
   step says, using only what you carry, and points out the item or spell to click. After landing it's the walk.
 - **Nothing extra to carry.** No staff for runes your rune pouch already holds, and compost kept at the tool leprechaun

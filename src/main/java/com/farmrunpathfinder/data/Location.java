@@ -41,6 +41,7 @@ public enum Location
 	ALDARIN_HOPS("Aldarin"),
 	// Hardwoods and calquats
 	FOSSIL_ISLAND("Fossil Island"),
+	FOSSIL_ISLAND_UNDERWATER("Fossil Island (underwater)"),
 	LOCUS_OASIS("Locus Oasis"),
 	TAI_BWO_WANNAI("Tai Bwo Wannai");
 

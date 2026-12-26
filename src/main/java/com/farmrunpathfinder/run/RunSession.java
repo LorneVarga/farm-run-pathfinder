@@ -104,6 +104,13 @@ public class RunSession
 	private BankStop extraBank;
 	/** The unplanned bank visit comes before the current stop is finished: its step needs the missing item. */
 	private boolean extraNow;
+	/** Bank at the island chest before diving, so harvested seaweed has inventory space. */
+	private BankStop seaweedBank;
+	/** The island bank before this seaweed stop is done (or skipped). */
+	private boolean seaweedBankDone;
+	/** Bank chest on the island north of Fossil Island. */
+	private static final WorldPoint SEAWEED_BANK = new WorldPoint(3766, 3899, 0);
+	private static final int SEAWEED_BANK_TILES = 12;
 	/** An unplanned bank visit was ticked away by hand: no more until the next planned one. */
 	private boolean declinedExtra;
 	/** What the player held when items were last checked for the rest of this part. */
@@ -235,6 +242,7 @@ public class RunSession
 		legRecorded = false;
 		manualSteps.clear();
 		clearExtraBank();
+		clearSeaweedBank();
 		declinedExtra = false;
 		final Player player = client.getLocalPlayer();
 		lastLocation = player != null ? player.getWorldLocation() : null;
@@ -513,6 +521,13 @@ public class RunSession
 				declineExtraBank();
 			}
 		}
+		else if (at == seaweedBank)
+		{
+			if (ticked)
+			{
+				skipSeaweedBank();
+			}
+		}
 		else if (at instanceof BankStop)
 		{
 			if (ticked)
@@ -661,6 +676,10 @@ public class RunSession
 			{
 				rows.add(extraBank);
 			}
+			else if (seaweedBank != null && i == stopIndex)
+			{
+				rows.add(seaweedBank);
+			}
 			rows.add(i);
 			final BankStop bank = plan.bankAfter(i);
 			if (bank != null)
@@ -684,7 +703,8 @@ public class RunSession
 	/** The bank visit under way, or null. */
 	private BankStop activeBank()
 	{
-		return !banking ? null : extraBank != null ? extraBank : plan.bankAfter(stopIndex);
+		return !banking ? null : seaweedBank != null ? seaweedBank : extraBank != null ? extraBank
+			: plan.bankAfter(stopIndex);
 	}
 
 	/** The unplanned bank visit ticked away by hand: carry on without the missing items, and don't ask again. */
@@ -779,6 +799,42 @@ public class RunSession
 		return false;
 	}
 
+	private void clearSeaweedBank()
+	{
+		seaweedBank = null;
+		seaweedBankDone = false;
+	}
+
+	private void skipSeaweedBank()
+	{
+		log.debug("Seaweed bank visit ticked by hand");
+		seaweedBank = null;
+		seaweedBankDone = true;
+		banking = false;
+		evaluate();
+	}
+
+	/** On the bank island, before diving: deposit what seaweed doesn't need so the harvest has space. */
+	private boolean seaweedNeedsBank(RouteStop stop)
+	{
+		if (stop.getLocation() != Location.FOSSIL_ISLAND_UNDERWATER || seaweedBankDone || navigator.isArrived()
+			|| !onSeaweedBankIsland())
+		{
+			return false;
+		}
+		final SupplyPlan needed = runService.suppliesFor(plan, Collections.singletonList(stop))
+			.counted(holdingsTracker.getHoldings());
+		return needed.missingCount(false) > 0
+			|| !BankGuide.toDeposit(needed, holdingsTracker.getHoldings(), runService::notedId).isEmpty();
+	}
+
+	private boolean onSeaweedBankIsland()
+	{
+		final Player player = client.getLocalPlayer();
+		return player != null && player.getWorldLocation().getPlane() == SEAWEED_BANK.getPlane()
+			&& player.getWorldLocation().distanceTo2D(SEAWEED_BANK) <= SEAWEED_BANK_TILES;
+	}
+
 	private void startExtraBank(SupplyPlan needed, boolean now)
 	{
 		final Location here = plan.getRoute().getStops().get(stopIndex).getLocation();
@@ -812,6 +868,7 @@ public class RunSession
 		stopIndex = index;
 		banking = false;
 		clearExtraBank();
+		clearSeaweedBank();
 		manualSteps.clear();
 		navigator.nextStop();
 		patches.clearCurrent();
@@ -894,6 +951,28 @@ public class RunSession
 				navigator.nextStop();
 				manualSteps.clear();
 				legRecorded = true;
+			}
+			if (timing && (seaweedBank != null || seaweedNeedsBank(stop)))
+			{
+				if (seaweedBank == null)
+				{
+					seaweedBank = new BankStop(stopIndex, Location.FOSSIL_ISLAND_UNDERWATER,
+						runService.suppliesFor(plan, Collections.singletonList(stop)), null);
+					log.debug("Bank on the seaweed island before diving");
+				}
+				final SupplyPlan needed = seaweedBank.getSupplies().counted(holdingsTracker.getHoldings());
+				if (needed.missingCount(false) > 0
+					|| !BankGuide.toDeposit(needed, holdingsTracker.getHoldings(), runService::notedId).isEmpty())
+				{
+					visitBank(seaweedBank);
+					patches.clearCurrent();
+					instruction = bankStep(seaweedBank);
+					break;
+				}
+				log.debug("Seaweed island bank done");
+				seaweedBank = null;
+				seaweedBankDone = true;
+				banking = false;
 			}
 			// Already done, e.g. passed again after going back to an earlier stop: nothing to travel there for
 			if (!navigator.isArrived() && stopDone(stopIndex))
@@ -984,6 +1063,8 @@ public class RunSession
 			{
 				legRecorded = false;
 			}
+			seaweedBankDone = false;
+			seaweedBank = null;
 			legStartedAt = now;
 		}
 
@@ -1281,20 +1362,24 @@ public class RunSession
 	{
 		final int i = bank.getAfterStop();
 		final RunView.StopStatus status;
-		if (bank == extraBank)
+		if (bank == extraBank || bank == seaweedBank)
 		{
 			status = banking ? RunView.StopStatus.CURRENT : RunView.StopStatus.PENDING;
 		}
 		else
 		{
 			status = banksDone.contains(i) ? RunView.StopStatus.DONE
-				: i == stopIndex && banking && extraBank == null ? RunView.StopStatus.CURRENT : RunView.StopStatus.PENDING;
+				: i == stopIndex && banking && extraBank == null && seaweedBank == null ? RunView.StopStatus.CURRENT
+				: RunView.StopStatus.PENDING;
 		}
 		final boolean current = status == RunView.StopStatus.CURRENT;
-		return new RunView.Stop(bank.title(), bank == extraBank ? "Get what's missing" : "Restock for the rest of the run",
+		final String detail = bank == extraBank ? "Get what's missing"
+			: bank == seaweedBank ? "Deposit items seaweed doesn't need"
+			: "Restock for the rest of the run";
+		return new RunView.Stop(bank.title(), detail,
 			status, current ? instruction : null, Collections.emptyList(),
 			current ? bankSteps(bank) : Collections.emptyList(), true,
-			bank != extraBank && manualBanks.contains(i));
+			bank != extraBank && bank != seaweedBank && manualBanks.contains(i));
 	}
 
 	/** What the bank visit says to deposit, by name, for the log. */
@@ -1307,7 +1392,8 @@ public class RunSession
 	private List<String> depositList()
 	{
 		final List<String> names = new ArrayList<>();
-		final SupplyPlan part = extraBank != null ? extraBank.getSupplies() : partFor(plan, stopIndex, true);
+		final SupplyPlan part = seaweedBank != null ? seaweedBank.getSupplies()
+			: extraBank != null ? extraBank.getSupplies() : partFor(plan, stopIndex, true);
 		for (int id : BankGuide.toDeposit(part, holdingsTracker.getHoldings(), id -> id))
 		{
 			names.add(runService.itemName(id));
@@ -1417,6 +1503,10 @@ public class RunSession
 			if (ticked && extraBank != null)
 			{
 				declineExtraBank();
+			}
+			else if (ticked && seaweedBank != null)
+			{
+				skipSeaweedBank();
 			}
 			else if (ticked)
 			{
@@ -1683,6 +1773,13 @@ public class RunSession
 			{
 				items.add(id);
 			}
+			if (method.getItem() == TravelItem.CONSTRUCTION_CAPE)
+			{
+				for (int id : TravelItem.MAX_CAPE.getItemIds())
+				{
+					items.add(id);
+				}
+			}
 		}
 		final Spell spell = method.getSpell();
 		if (spell != null && spell.hasTablet())
@@ -1763,8 +1860,10 @@ public class RunSession
 	{
 		if ((stage == RunView.State.RUNNING || stage == RunView.State.ARMED) && plan != null)
 		{
-			return (extraBank != null && banking ? extraBank.getSupplies() : partFor(plan, stopIndex, banking || banksDone.contains(stopIndex)))
-				.counted(holdingsTracker.getHoldings());
+			final SupplyPlan carried = seaweedBank != null && banking ? seaweedBank.getSupplies()
+				: extraBank != null && banking ? extraBank.getSupplies()
+				: partFor(plan, stopIndex, banking || banksDone.contains(stopIndex));
+			return carried.counted(holdingsTracker.getHoldings());
 		}
 		return runService.getSupplies();
 	}

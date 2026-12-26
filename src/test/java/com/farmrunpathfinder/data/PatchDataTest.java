@@ -19,9 +19,9 @@ import org.junit.Test;
 public class PatchDataTest
 {
 	@Test
-	public void catalogueHas60Patches()
+	public void catalogueHas63Patches()
 	{
-		assertEquals(60, Patch.values().length);
+		assertEquals(63, Patch.values().length);
 		assertEquals(7, countOfType(PatchType.TREE));
 		assertEquals(7, countOfType(PatchType.FRUIT_TREE));
 		assertEquals(10, countOfType(PatchType.HERB));
@@ -32,6 +32,8 @@ public class PatchDataTest
 		assertEquals(4, countOfType(PatchType.HOPS));
 		assertEquals(4, countOfType(PatchType.HARDWOOD));
 		assertEquals(2, countOfType(PatchType.CALQUAT));
+		assertEquals(2, countOfType(PatchType.SEAWEED));
+		assertEquals(1, countOfType(PatchType.CELASTRUS));
 	}
 
 	@Test
@@ -49,7 +51,7 @@ public class PatchDataTest
 	{
 		final List<Integer> transmit = Arrays.asList(VarbitID.FARMING_TRANSMIT_A, VarbitID.FARMING_TRANSMIT_B,
 			VarbitID.FARMING_TRANSMIT_C, VarbitID.FARMING_TRANSMIT_D, VarbitID.FARMING_TRANSMIT_E, VarbitID.FARMING_TRANSMIT_G,
-			VarbitID.FARMING_TRANSMIT_H, VarbitID.FARMING_TRANSMIT_K);
+			VarbitID.FARMING_TRANSMIT_H, VarbitID.FARMING_TRANSMIT_K, VarbitID.FARMING_TRANSMIT_L);
 		for (Patch patch : Patch.values())
 		{
 			assertTrue(patch.name(), transmit.contains(patch.getVarbitId()));
@@ -136,12 +138,14 @@ public class PatchDataTest
 	@Test
 	public void farmingGuildPatches()
 	{
-		assertEquals(6, Location.FARMING_GUILD.getPatches().size());
+		assertEquals(7, Location.FARMING_GUILD.getPatches().size());
 		for (Patch patch : Location.FARMING_GUILD.getPatches())
 		{
 			assertEquals(4922, patch.getRegionId());
 		}
 		assertEquals(85, Patch.FARMING_GUILD_FRUIT_TREE.getRequirements().get(0).getLevel());
+		assertEquals(85, Patch.FARMING_GUILD_CELASTRUS.getRequirements().get(0).getLevel());
+		assertEquals("Taylor", Patch.FARMING_GUILD_CELASTRUS.getGardenerName());
 	}
 
 	@Test

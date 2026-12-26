@@ -191,6 +191,8 @@ class PatchGuide
 			: text.contains("hops") ? PatchType.HOPS
 			: text.contains("hardwood") ? PatchType.HARDWOOD
 			: text.contains("calquat") ? PatchType.CALQUAT
+			: text.contains("seaweed") ? PatchType.SEAWEED
+			: text.contains("celastrus") ? PatchType.CELASTRUS
 			: text.contains("tree") ? PatchType.TREE : null;
 		Patch found = null;
 		for (Patch patch : here)
@@ -413,6 +415,16 @@ class PatchGuide
 					items.add(secateurs);
 				}
 				break;
+			case PICK:
+				if (currentPatch.getType() == PatchType.HERB
+					&& holdingsTracker.getHoldings().countAny(SupplyItems.OPEN_HERB_SACKS) == 0)
+				{
+					for (int sack : SupplyItems.CLOSED_HERB_SACKS)
+					{
+						items.add(sack);
+					}
+				}
+				break;
 			case PAY:
 				gardener = true;
 				if (crop != null && crop.hasPayment())
@@ -545,29 +557,50 @@ class PatchGuide
 		{
 			return null;
 		}
+		if (currentPatch.getType() == PatchType.HERB && currentAction == StepAdvisor.Action.PICK
+			&& holdingsTracker.getHoldings().countAny(SupplyItems.OPEN_HERB_SACKS) > 0)
+		{
+			return null;
+		}
+		if (currentPatch.getType() == PatchType.HERB && currentAction == StepAdvisor.Action.PICK
+			&& holdingsTracker.getHoldings().countAny(SupplyItems.CLOSED_HERB_SACKS) > 0)
+		{
+			return "Open your herb sack so harvested herbs go in it";
+		}
 		final int expected = expectedHarvest(currentPatch, currentAction, patchTracker.predict(currentPatch));
 		if (expected == 0)
 		{
 			return null;
 		}
-		return freeInventorySlots() > 0 ? null : "Inventory full: note produce on the tool leprechaun";
+		if (freeInventorySlots() > 0)
+		{
+			return null;
+		}
+		return currentPatch.getType() == PatchType.SEAWEED
+			? "Inventory full: surface and bank on the island"
+			: "Inventory full: note produce on the tool leprechaun";
 	}
 
 	/** Inventory slots the next harvest here will take (herbs and fruit), 0 if none. */
 	static int expectedHarvest(Patch patch, StepAdvisor.Action action, PatchPrediction live)
 	{
+		if (patch.getType() == PatchType.SEAWEED)
+		{
+			return action == StepAdvisor.Action.PICK ? 1 : 0;
+		}
 		if (!patch.getType().isHealthChecked())
 		{
 			// Herbs, allotments and hops: a handful each (flowers are a few)
 			return action == StepAdvisor.Action.PICK ? SupplyCalculator.HERBS_PER_PATCH : 0;
 		}
-		if (patch.getType().bearsFruit())
+		if (patch.getType().harvestsBeforeClear())
 		{
 			if (action == StepAdvisor.Action.PICK && live != null)
 			{
 				return live.getStage();
 			}
-			return action == StepAdvisor.Action.CHECK_HEALTH ? SupplyCalculator.FRUIT_PER_TREE : 0;
+			return action == StepAdvisor.Action.CHECK_HEALTH
+				? (patch.getType() == PatchType.CELASTRUS ? 3 : SupplyCalculator.FRUIT_PER_TREE) : 0;
 		}
 		return 0;
 	}

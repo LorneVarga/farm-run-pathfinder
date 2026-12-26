@@ -44,6 +44,15 @@ public class JourneyStep
 		return new JourneyStep(Kind.RIDE, text, brief, npc, at, 0, null);
 	}
 
+	/**
+	 * A ride with an Agility shortcut, shown by the player's level. Done when the player is moved, like any ride.
+	 */
+	public static JourneyStep rideShortcut(int agility, String npc, String text, String without, String brief,
+		WorldPoint at)
+	{
+		return new JourneyStep(Kind.RIDE, text + " (" + agility + " Agility)", brief, npc, at, agility, without);
+	}
+
 	public static JourneyStep walk(String text, String brief, WorldPoint at)
 	{
 		return new JourneyStep(Kind.WALK, text, brief, null, at, 0, null);
