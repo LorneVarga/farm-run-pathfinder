@@ -1,4 +1,4 @@
-Third-party notices for Farm Run Autopilot
+Third-party notices for Farm Run Pathfinder
 ==========================================
 
 This file lists third-party material included in this project and the licence
@@ -8,10 +8,10 @@ notices that come with it.
 RuneLite
 --------
 Source: https://github.com/runelite/runelite
-Used in: src/main/java/com/farmrunautopilot/data/Patch.java,
-         src/main/java/com/farmrunautopilot/data/Crop.java,
-         src/main/java/com/farmrunautopilot/data/PatchStateDecoder.java,
-         src/main/java/com/farmrunautopilot/run/RunSession.java
+Used in: src/main/java/com/farmrunpathfinder/data/Patch.java,
+         src/main/java/com/farmrunpathfinder/data/Crop.java,
+         src/main/java/com/farmrunpathfinder/data/PatchStateDecoder.java,
+         src/main/java/com/farmrunpathfinder/run/RunSession.java
 
 Patch region IDs, extra region IDs, varbit assignments, gardener NPCs and the
 Catherby / Falador bounds rules were copied from
@@ -48,8 +48,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Quest Helper
 ------------
 Source: https://github.com/Zoinkwiz/quest-helper
-Used in: src/main/java/com/farmrunautopilot/bank/FarmBankTab.java,
-         src/main/java/com/farmrunautopilot/bank/FarmBankTabButton.java
+Used in: src/main/java/com/farmrunpathfinder/bank/FarmBankTab.java,
+         src/main/java/com/farmrunpathfinder/bank/FarmBankTabButton.java
 
 The generated bank tab is adapted from Quest Helper's QuestBankTab and
 QuestBankTabInterface (bank title button, "searching" state hooks, widget
@@ -81,7 +81,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Farming-Helper
 --------------
 Source: https://github.com/Speaax/Farming-Helper
-Used in: src/main/java/com/farmrunautopilot/data/PatchPoints.java
+Used in: src/main/java/com/farmrunpathfinder/data/PatchPoints.java
 
 Patch map coordinates (one WorldPoint per patch) were taken from
 Farming-Helper's location data classes.
@@ -112,7 +112,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Shortest Path
 -------------
 Source: https://github.com/Skretzo/shortest-path (commit 7e81a40d0312e767fd7833637e57caae80a80253)
-Used in: src/main/java/com/farmrunautopilot/data/travel/TravelTimes.java and the travel data tables that name
+Used in: src/main/java/com/farmrunpathfinder/data/travel/TravelTimes.java and the travel data tables that name
          this notice
 
 Facts only, no code: teleport landing tiles, bank locations, hot air balloon routes and their unlock values,

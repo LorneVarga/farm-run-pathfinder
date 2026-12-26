@@ -1,4 +1,4 @@
-package com.farmrunautopilot.atlas;
+package com.farmrunpathfinder.atlas;
 
 import java.util.Map;
 import java.util.Set;

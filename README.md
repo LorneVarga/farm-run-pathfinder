@@ -1,7 +1,17 @@
-# Farm Run Autopilot
+# Farm Run Pathfinder
 
-Plans and guides combined tree, fruit tree, herb, allotment, flower and hops farming runs: what's due, the
-fastest route, exactly what to bring, and step-by-step guidance at every patch.
+Plans and guides whole farming runs: trees, fruit trees, herbs, allotments, flowers, hops, hardwoods (Fossil Island and
+Locus Oasis) and calquats. It shows what's due, the fastest route, exactly what to bring, and what to do at every patch,
+with a [Shortest Path](https://github.com/Skretzo/shortest-path) line for every step.
+
+It's a fork of [Farm Run Autopilot](https://github.com/elzerma/farm-run-autopilot) by elzerma (BSD 2-Clause), who wrote
+most of it. What's different here:
+
+- **Hardwoods and calquats** in the same run as everything else.
+- **A line for every step, teleports included.** Before a teleport, Shortest Path shows the way by the kind of travel the
+  step says, using only what you carry, and points out the item or spell to click. After landing it's the walk.
+- **Nothing extra to carry.** No staff for runes your rune pouch already holds, and compost kept at the tool leprechaun
+  takes one inventory slot in total, so runs need fewer bank visits.
 
 The plugin never clicks, types or acts for you. It only shows information.
 
@@ -33,7 +43,7 @@ The plugin never clicks, types or acts for you. It only shows information.
 - At a bank stop partway through a big run, it shows what to deposit first, then what to take for the rest.
 
 **Seed vault**
-- In the Farming Guild's seed vault, a button by the close button shows a "Farm Run Autopilot" section at the
+- In the Farming Guild's seed vault, a button by the close button shows a "Farm Run Pathfinder" section at the
   top with the run's seeds and how many you have and need. Withdraw from it as usual.
 - Seeds only the vault has are named with where to take them. For a run that banks partway, choose on the
   Account tab whether to take every seed at the start and keep the later ones in your bank, or to bank at the
@@ -53,8 +63,8 @@ The plugin never clicks, types or acts for you. It only shows information.
   gets the growing vine. Untick "Growing vine highlights" in Settings for plain outlines.
 - Journeys are spelled out: boats, quetzals, Elkoy, hot air balloons, and Agility shortcuts when you have the
   level (the way round when you don't).
-- With [Shortest Path](https://github.com/Skretzo/shortest-path) installed, a walking line to the next patch or
-  bank. Your Shortest Path settings are put back afterwards.
+- With [Shortest Path](https://github.com/Skretzo/shortest-path) installed, a line for every step, from the teleport to the
+  next patch or bank. Your Shortest Path settings are put back afterwards.
 - Reminders to drop weeds, empty plant pots and buckets, to take an item from the tool leprechaun, or to note
   produce when your inventory is nearly full.
 - Steps tick off on their own (planting, composting, paying), and you can tick or untick any yourself. The run
@@ -98,19 +108,16 @@ The plugin never clicks, types or acts for you. It only shows information.
 **Settings tab**
 - Presets (e.g. "Quick herbs"), display options, and what the plugin has detected: quests, diaries, levels,
   spellbook, charges and unlocks.
-- **Help improve this plugin:** share your run times to improve everyone's estimates, or try a guided test of a
-  feature the author couldn't test. A test walks you through it on the Run tab and puts your settings back
-  afterwards. The small "Help improve this plugin" line at the bottom of each tab opens this section.
-  "Report a problem" there opens GitHub's bug form with the plugin version and your current plan filled in.
+- "Report a problem" opens this plugin's GitHub issues page.
 
 ## How to use
 
-1. Open the Farm Run Autopilot sidebar (the leprechaun icon).
+1. Open the Farm Run Pathfinder sidebar (the leprechaun icon).
 2. Set things up once: patches, crops, protection and compost on the Farm tab; teleports and the route on
    the Travel tab; your house, unlocks and storage on the Account tab.
 3. On the Run tab, tick the run types and press **Build run**.
 4. Open your bank and click the flashing "Farm run" button to take what you need (seeds you keep in the
-   seed vault show in its Farm Run Autopilot section). The run starts itself once you have everything; the
+   seed vault show in its Farm Run Pathfinder section). The run starts itself once you have everything; the
    timer starts when you teleport or click your first patch (or press **Start now**).
 5. Follow the steps under your character.
 
@@ -119,13 +126,12 @@ any.
 
 ## Privacy
 
-Everything is stored in your RuneLite profile. The plugin makes no network requests. "Share your run times",
-a guided test's report and "Report a problem" only open a GitHub issue in your browser when you press their
-button; nothing is sent unless you submit it there, and they never include your character name or where
-you've been.
+Everything is stored in your RuneLite profile. The plugin makes no network requests. "Report a problem" only opens the
+issues page in your browser.
 
 ## Credits
 
+- Forked from [Farm Run Autopilot](https://github.com/elzerma/farm-run-autopilot) by elzerma. The screenshots are from it.
 - Generated bank tab approach adapted from [Quest Helper](https://github.com/Zoinkwiz/quest-helper).
 - Patch coordinates from [Farming-Helper](https://github.com/Speaax/Farming-Helper).
 - Teleport landings, banks, hot air balloons and walking distances from [Shortest Path](https://github.com/Skretzo/shortest-path)

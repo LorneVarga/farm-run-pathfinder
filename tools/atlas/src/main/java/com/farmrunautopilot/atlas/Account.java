@@ -1,4 +1,4 @@
-package com.farmrunautopilot.atlas;
+package com.farmrunpathfinder.atlas;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;

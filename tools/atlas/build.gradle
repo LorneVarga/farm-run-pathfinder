@@ -39,7 +39,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 application {
-	mainClass = 'com.farmrunautopilot.atlas.Bubble'
+	mainClass = 'com.farmrunpathfinder.atlas.Bubble'
 }
 
 tasks.named('run', JavaExec) {

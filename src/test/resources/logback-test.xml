@@ -52,5 +52,5 @@
 		<appender-ref ref="STDOUT"/>
 		<appender-ref ref="FILE"/>
 	</root>
-	<logger name="com.farmrunautopilot" level="DEBUG" />
+	<logger name="com.farmrunpathfinder" level="DEBUG" />
 </configuration>
