@@ -13,13 +13,12 @@ import javax.swing.border.EmptyBorder;
 import net.runelite.client.ui.ColorScheme;
 
 /**
- * A titled section whose content can be shown or hidden by clicking the title. It can lead with a tick box, e.g. a
- * Farm tab patch type's on and off.
+ * A titled section whose content can be shown or hidden by clicking the title.
  */
 class CollapsibleSection extends JPanel
 {
 	/** The clickable title bar: a rounded card with a chevron (Sprint 7 facelift). */
-	private final Card headCard = new Card(new BorderLayout(8, 0)).hoverable();
+	private final Card headCard = new Card(new BorderLayout()).hoverable();
 	private final JLabel header = new JLabel();
 	private final JPanel content = new JPanel();
 	private final String title;
@@ -79,14 +78,6 @@ class CollapsibleSection extends JPanel
 		return this;
 	}
 
-	/** A control before the chevron, which takes its own clicks: e.g. a Farm tab patch type's tick box. */
-	CollapsibleSection lead(JComponent lead)
-	{
-		lead.setOpaque(false);
-		headCard.add(lead, BorderLayout.WEST);
-		return this;
-	}
-
 	void addContent(JComponent component)
 	{
 		component.setAlignmentX(LEFT_ALIGNMENT);
@@ -96,7 +87,8 @@ class CollapsibleSection extends JPanel
 	private void setExpanded(boolean expanded)
 	{
 		this.expanded = expanded;
-		final String text = UiText.escape(title) + (help != null ? Style.HELP_MARK : "");
+		final String text = UiText.escape(title)
+			+ (help != null ? " <font color='#6f6f6f'>(?)</font>" : "");
 		header.setText(summary == null ? "<html>" + text + "</html>"
 			: "<html>" + text + " <font color='#ffffff'>" + UiText.escape(summary) + "</font></html>");
 		header.setIcon(Card.chevron(expanded, ColorScheme.LIGHT_GRAY_COLOR));

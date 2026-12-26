@@ -39,24 +39,10 @@ public enum Location
 	SEERS_VILLAGE_HOPS("Seers' Village"),
 	YANILLE_HOPS("Yanille"),
 	ALDARIN_HOPS("Aldarin"),
-	// Bushes, cactus, mushroom, belladonna and seaweed (Sprint 1b): the travel atlas's stops of the same names
-	CHAMPIONS_GUILD("Champions' Guild"),
-	RIMMINGTON("Rimmington"),
-	ARDOUGNE_MONASTERY("Ardougne monastery"),
-	ETCETERIA("Etceteria"),
-	AL_KHARID("Al Kharid"),
-	CANIFIS("Canifis"),
-	DRAYNOR_MANOR("Draynor Manor"),
-	// The belladonna patch, 84 tiles east of the Nemus Retreat tree patch in the same RuneLite region
-	AUBURNVALE("Auburnvale"),
-	FOSSIL_ISLAND_UNDERWATER("Fossil Island (underwater)"),
-	// The special trees (Sprint 1c): the travel atlas's stops of the same names
+	// Hardwoods and calquats
 	FOSSIL_ISLAND("Fossil Island"),
 	LOCUS_OASIS("Locus Oasis"),
-	ANGLERS_RETREAT("Anglers' Retreat"),
-	TAI_BWO_WANNAI("Tai Bwo Wannai"),
-	THE_GREAT_CONCH("The Great Conch"),
-	PORT_SARIM("Port Sarim");
+	TAI_BWO_WANNAI("Tai Bwo Wannai");
 
 	private final String displayName;
 

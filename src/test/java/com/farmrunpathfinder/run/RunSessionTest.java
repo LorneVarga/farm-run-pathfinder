@@ -23,9 +23,10 @@ import com.farmrunpathfinder.supply.SupplyPlan;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.runelite.api.coords.WorldPoint;
 import org.junit.Test;
 
@@ -128,85 +129,23 @@ public class RunSessionTest
 	public void theSeedsForLaterGoInTheBankBeforeTheRunStarts()
 	{
 		final RunPlan run = banked(part(seeds(RANARR, 6, 0, 0)), part(seeds(RANARR, 6, 0, 0)));
-		// All 12 carried (from the vault or not, elzerma 2026-10-18): the 6 for later go in the bank
-		assertEquals(Collections.singletonMap(RANARR, 6), RunSession.toBankForLater(run, carrying(RANARR, 12)));
+		final Set<Integer> forLater = new HashSet<>(Collections.singletonList(RANARR));
+		// All 12 taken from the vault: the 6 for later go in the bank
+		assertEquals(Collections.singletonMap(RANARR, 6), RunSession.toBankForLater(run, carrying(RANARR, 12), forLater));
 		// Put away: the first part's 6 are kept
-		assertTrue(RunSession.toBankForLater(run, carrying(RANARR, 6)).isEmpty());
-		// Everything beyond the first part's, in one go
-		assertEquals(Collections.singletonMap(RANARR, 14), RunSession.toBankForLater(run, carrying(RANARR, 20)));
+		assertTrue(RunSession.toBankForLater(run, carrying(RANARR, 6), forLater).isEmpty());
+		// Never more than the later parts plant
+		assertEquals(Collections.singletonMap(RANARR, 6), RunSession.toBankForLater(run, carrying(RANARR, 20), forLater));
+		// Only seeds seen in the vault for later: what the player always carries is left alone
+		assertTrue(RunSession.toBankForLater(run, carrying(RANARR, 12), new HashSet<>()).isEmpty());
 	}
 
 	@Test
 	public void aSeedOnlyTheLaterPartsPlantGoesInTheBankWhole()
 	{
 		final RunPlan run = banked(part(seeds(RANARR, 6, 6, 0)), part(seeds(SNAPDRAGON, 3, 0, 0)));
-		assertEquals(Collections.singletonMap(SNAPDRAGON, 3), RunSession.toBankForLater(run, carrying(SNAPDRAGON, 3)));
-		// A seed no later part plants is left alone at the start
-		assertTrue(RunSession.toBankForLater(run, carrying(RANARR, 20)).isEmpty());
-	}
-
-	/** Holdings from rows of {item, in the bank, in the seed vault, carried}. */
-	private static Holdings stored(int[]... rows)
-	{
-		final Map<Holdings.Source, Map<Integer, Integer>> items = new EnumMap<>(Holdings.Source.class);
-		final Holdings.Source[] sources = {Holdings.Source.BANK, Holdings.Source.SEED_VAULT, Holdings.Source.INVENTORY};
-		for (Holdings.Source source : sources)
-		{
-			items.put(source, new HashMap<>());
-		}
-		for (int[] row : rows)
-		{
-			for (int i = 0; i < sources.length; i++)
-			{
-				if (row[i + 1] > 0)
-				{
-					items.get(sources[i]).put(row[0], row[i + 1]);
-				}
-			}
-		}
-		return new Holdings(items, Collections.emptyMap(), Collections.emptySet(), true, false);
-	}
-
-	@Test
-	public void theSeedVaultMakesUpWhatTheBankIsShortOf()
-	{
-		// elzerma, 2026-10-19: the vault said 7 maple saplings when the bank had 1 of them and 6 were to take
-		final RunPlan run = banked(part(seeds(RANARR, 1, 0, 0)), part(seeds(RANARR, 6, 0, 0)));
-		final Holdings before = stored(new int[]{RANARR, 1, 100, 0});
-		final Map<Integer, Integer> targets = RunSession.vaultTargets(run, before, true);
-		assertEquals(Collections.singletonMap(RANARR, 6), targets);
-		assertEquals(Collections.singletonMap(RANARR, 6), RunSession.vaultMore(targets, before));
-		// Counting down as they're taken
-		final Holdings some = stored(new int[]{RANARR, 1, 96, 4});
-		assertEquals(Collections.singletonMap(RANARR, 2), RunSession.vaultMore(RunSession.vaultTargets(run, some, true),
-			some));
-		// Only the first part's when the later parts' come from the vault later: the bank has it
-		assertTrue(RunSession.vaultTargets(run, before, false).isEmpty());
-		// Once they're deposited, nothing's left to take
-		assertTrue(RunSession.vaultTargets(run, stored(new int[]{RANARR, 7, 94, 0}), true).isEmpty());
-	}
-
-	@Test
-	public void theSeedVaultGivesWhatItHas()
-	{
-		final RunPlan run = plan(Collections.singletonList(seeds(SNAPDRAGON, 8, 0, 0)));
-		final Holdings few = stored(new int[]{SNAPDRAGON, 0, 7, 0});
-		assertEquals(Collections.singletonMap(SNAPDRAGON, 7), RunSession.vaultMore(RunSession.vaultTargets(run, few,
-			false), few));
-		// None there: nothing to go to the vault for
-		assertTrue(RunSession.vaultTargets(run, stored(new int[]{SNAPDRAGON, 0, 0, 0}), false).isEmpty());
-	}
-
-	@Test
-	public void theBankSaysHowManyMoreToTakeAndHowManyToPutBack()
-	{
-		// elzerma, 2026-10-19: the seed vault said how many, the bank didn't
-		final SupplyPlan first = part(seeds(RANARR, 1, 0, 0), seeds(SNAPDRAGON, 3, 0, 0));
-		final List<RunSession.InventoryCount> counts = RunSession.bankCounts(first,
-			stored(new int[]{RANARR, 6, 0, 7}, new int[]{SNAPDRAGON, 5, 0, 1}),
-			id -> id == RANARR ? "Ranarr seed" : "Snapdragon seed");
-		assertEquals(Arrays.asList(new RunSession.InventoryCount("Take 2 more x Snapdragon seed", false),
-			new RunSession.InventoryCount("Deposit 6 x Ranarr seed", true)), counts);
+		assertEquals(Collections.singletonMap(SNAPDRAGON, 3), RunSession.toBankForLater(run, carrying(SNAPDRAGON, 3),
+			new HashSet<>(Collections.singletonList(SNAPDRAGON))));
 	}
 
 	@Test

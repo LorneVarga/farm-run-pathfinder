@@ -1,16 +1,14 @@
 package com.farmrunpathfinder.run;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
-import net.runelite.api.coords.WorldPoint;
 import com.farmrunpathfinder.data.Location;
 import com.farmrunpathfinder.data.travel.TravelMethod;
 import com.farmrunpathfinder.route.Departure;
 import com.farmrunpathfinder.route.RouteStop;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
@@ -56,10 +54,10 @@ public class ShortestPathBridgeTest
 		assertEquals(false, cloak.get("useTeleportationSpells"));
 		assertEquals("Inventory", cloak.get("useTeleportationItems"));
 		// Several hops, or no method of the plugin's: any way, but never by a bank
-		final Map<String, Object> atlas = ShortestPathBridge.waysFor(stop(null, Departure.ATLAS));
-		assertEquals(ShortestPathBridge.ANY_WAY, atlas);
-		assertEquals(false, atlas.get("includeBankPath"));
-		for (Map<String, Object> ways : Arrays.asList(spell, cloak, atlas))
+		final Map<String, Object> unknown = ShortestPathBridge.waysFor(stop(null, Departure.NONE));
+		assertEquals(ShortestPathBridge.ANY_WAY, unknown);
+		assertEquals(false, unknown.get("includeBankPath"));
+		for (Map<String, Object> ways : Arrays.asList(spell, cloak, unknown))
 		{
 			assertTrue(KNOWN_KEYS.containsAll(ways.keySet()));
 			assertTrue(TELEPORTATION_ITEMS.contains(ways.get("useTeleportationItems")));
@@ -77,18 +75,6 @@ public class ShortestPathBridgeTest
 		final Object value = ShortestPathBridge.WALK_ONLY.get("useTeleportationItems");
 		assertEquals("None", value);
 		assertTrue(TELEPORTATION_ITEMS.contains(value));
-	}
-
-	@Test
-	public void aLineIsAskedForOnceAfterALanding()
-	{
-		final WorldPoint herb = new WorldPoint(3058, 3311, 0);
-		assertTrue(ShortestPathBridge.sends(herb, null, false));
-		assertFalse(ShortestPathBridge.sends(herb, herb, false));
-		// Carried somewhere: the same target goes once more, as does a new one, but the old one isn't sent first
-		// (elzerma, 2026-10-30)
-		assertTrue(ShortestPathBridge.sends(herb, herb, true));
-		assertTrue(ShortestPathBridge.sends(new WorldPoint(3050, 3307, 0), herb, true));
 	}
 
 	@Test

@@ -26,7 +26,6 @@ import net.runelite.api.EnumComposition;
 import net.runelite.api.EnumID;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
-import net.runelite.api.VarbitComposition;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarbitID;
@@ -79,14 +78,10 @@ public class HoldingsTracker
 				WATCHED_VARBITS.add(item.getExtraVarbit());
 			}
 		}
-		WATCHED_VARBITS.add(VarbitID.FARMING_TOOLS_BUCKETS);
-		WATCHED_VARBITS.add(VarbitID.FARMING_TOOLS_EXTRABUCKETS);
-		WATCHED_VARBITS.add(VarbitID.FARMING_TOOLS_EXTRA2BUCKETS);
 		WATCHED_VARBITS.add(VarbitID.FARMING_BLOCKWEEDS);
 		WATCHED_VARBITS.add(VarbitID.FARMING_TOOLS_BOTTOMLESS_BUCKET_TYPE);
 		WATCHED_VARBITS.add(VarbitID.FARMING_TOOLS_BOTTOMLESS_BUCKET_QUANTITY);
 		WATCHED_VARBITS.addAll(DailyLimits.usedTodayVarbits().values());
-		WATCHED_VARBITS.addAll(DailyLimits.usedTodayHighBits().values());
 	}
 
 	private final Client client;
@@ -96,11 +91,6 @@ public class HoldingsTracker
 	private final SettingsStore settings;
 	private final BottomlessBucketTracker bucket;
 	private final ItemChargeTracker itemCharges;
-	private final DailyUseTracker dailyUses;
-	/** The last difference between a daily teleport's game value and chat count that was logged. */
-	private String loggedDaily;
-	/** The last split daily count that was logged, with where its parts sit. */
-	private String loggedLayout;
 
 	private Map<Integer, Integer> bank;
 	private Map<Integer, Integer> groupStorage;
@@ -110,8 +100,7 @@ public class HoldingsTracker
 
 	@Inject
 	HoldingsTracker(Client client, ConfigManager configManager, Gson gson, ItemManager itemManager,
-		SettingsStore settings, BottomlessBucketTracker bucket, ItemChargeTracker itemCharges,
-		DailyUseTracker dailyUses)
+		SettingsStore settings, BottomlessBucketTracker bucket, ItemChargeTracker itemCharges)
 	{
 		this.client = client;
 		this.configManager = configManager;
@@ -120,7 +109,6 @@ public class HoldingsTracker
 		this.settings = settings;
 		this.bucket = bucket;
 		this.itemCharges = itemCharges;
-		this.dailyUses = dailyUses;
 	}
 
 	public Holdings getHoldings()
@@ -250,12 +238,9 @@ public class HoldingsTracker
 		}
 		for (Item item : container.getItems())
 		{
-			// A placeholder is an emptied slot, none of the item: the seed vault's last kwuarm seed taken still counted
-			// as 1 (elzerma, 2026-10-24), so it's checked by name rather than trusting its quantity
-			if (item.getId() >= 0 && item.getQuantity() > 0
-				&& itemManager.getItemComposition(item.getId()).getPlaceholderTemplateId() == -1)
+			if (item.getId() >= 0 && item.getQuantity() > 0)
 			{
-				// Noted items count as the real item.
+				// Noted items and placeholders count as the real item.
 				counts.merge(itemManager.canonicalize(item.getId()), item.getQuantity(), Integer::sum);
 			}
 		}
@@ -305,13 +290,6 @@ public class HoldingsTracker
 				counts.put(item.getItemId(), total);
 			}
 		}
-		// Empty buckets, for emptying compost bins (P3)
-		final int buckets = LeprechaunItem.buckets(client.getVarbitValue(VarbitID.FARMING_TOOLS_BUCKETS),
-			client.getVarbitValue(VarbitID.FARMING_TOOLS_EXTRABUCKETS), client.getVarbitValue(VarbitID.FARMING_TOOLS_EXTRA2BUCKETS));
-		if (buckets > 0)
-		{
-			counts.put(ItemID.BUCKET_EMPTY, buckets);
-		}
 		// A bottomless compost bucket stored here: type 1 is an empty one, higher a filled one (the game's
 		// farming_tools_getstored script)
 		final int bucketType = client.getVarbitValue(VarbitID.FARMING_TOOLS_BOTTOMLESS_BUCKET_TYPE);
@@ -335,70 +313,14 @@ public class HoldingsTracker
 		return counts;
 	}
 
-	/**
-	 * Today's uses of each teleport limited per day: the game value, or what the game last said in chat today if
-	 * that's more (the value left a used-up Ardougne cloak planned, elzerma's run 2026-10-18).
-	 */
+	/** Today's uses of each teleport limited per day. */
 	private Map<TravelMethod, Integer> readUsedToday()
 	{
-		final Map<TravelMethod, Integer> said = dailyUses.usedToday();
 		final Map<TravelMethod, Integer> used = new EnumMap<>(TravelMethod.class);
-		DailyLimits.usedTodayVarbits().forEach((method, varbit) ->
-		{
-			final int value = usedTodayValue(method, varbit);
-			final Integer chat = said.get(method);
-			final String differs = method + " used today: game value " + value + ", chat " + chat;
-			if (chat != null && chat != value && chat != DailyUseTracker.ALL && !differs.equals(loggedDaily))
-			{
-				// Once per change, for checking what the game value counts
-				loggedDaily = differs;
-				log.debug(differs);
-			}
-			used.put(method, chat != null ? Math.max(value, chat) : value);
-		});
+		DailyLimits.usedTodayVarbits().forEach((method, varbit) -> used.put(method, client.getVarbitValue(varbit)));
 		return Collections.unmodifiableMap(used);
 	}
 
-	/**
-	 * Today's uses of one teleport from the game, its two varbits put together when the count is split (the Ardougne
-	 * cloak's): the low part's width comes from the game's own layout of it. The dev log shows both parts and where
-	 * they sit, once per change, until they're confirmed.
-	 */
-	private int usedTodayValue(TravelMethod method, int lowVarbit)
-	{
-		final int low = client.getVarbitValue(lowVarbit);
-		final Integer highVarbit = DailyLimits.usedTodayHighBits().get(method);
-		if (highVarbit == null)
-		{
-			return low;
-		}
-		final VarbitComposition lowBits = client.getVarbit(lowVarbit);
-		final VarbitComposition highBits = client.getVarbit(highVarbit);
-		if (lowBits == null || highBits == null)
-		{
-			final String missing = method + " used today: " + low + " (low bits only: no layout for varbit "
-				+ (lowBits == null ? lowVarbit : highVarbit) + ")";
-			if (!missing.equals(loggedLayout))
-			{
-				loggedLayout = missing;
-				log.debug(missing);
-			}
-			return low;
-		}
-		final int high = client.getVarbitValue(highVarbit);
-		final int width = lowBits.getMostSignificantBit() - lowBits.getLeastSignificantBit() + 1;
-		final int value = DailyLimits.combine(low, high, width);
-		final String layout = method + " used today: " + value + " (low " + low + ", varp " + lowBits.getIndex()
-			+ " bits " + lowBits.getLeastSignificantBit() + "-" + lowBits.getMostSignificantBit() + "; high " + high
-			+ ", varp " + highBits.getIndex() + " bits " + highBits.getLeastSignificantBit() + "-"
-			+ highBits.getMostSignificantBit() + ")";
-		if (!layout.equals(loggedLayout))
-		{
-			loggedLayout = layout;
-			log.debug(layout);
-		}
-		return value;
-	}
 
 	private Map<Integer, Integer> writeCache(String key, ItemContainer container)
 	{

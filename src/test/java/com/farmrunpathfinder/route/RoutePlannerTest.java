@@ -10,9 +10,9 @@ import com.farmrunpathfinder.data.Location;
 import com.farmrunpathfinder.data.MetaOrder;
 import com.farmrunpathfinder.data.Patch;
 import com.farmrunpathfinder.data.travel.FairyRingAccess;
-import com.farmrunpathfinder.data.travel.Spellbook;
 import com.farmrunpathfinder.data.travel.TravelItem;
 import com.farmrunpathfinder.data.travel.TravelMethod;
+import com.farmrunpathfinder.data.travel.TravelTimes;
 import com.farmrunpathfinder.settings.PohSetup;
 import com.farmrunpathfinder.settings.RouteMode;
 import com.farmrunpathfinder.settings.RunConfig;
@@ -25,8 +25,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.runelite.api.Quest;
-import net.runelite.api.QuestState;
 import net.runelite.api.Skill;
 import net.runelite.api.gameval.ItemID;
 import org.junit.Test;
@@ -132,17 +130,25 @@ public class RoutePlannerTest
 		final AccessSnapshot noTeleports = new AccessSnapshot(true, Collections.emptyMap(), levels,
 			Collections.emptySet(), Collections.emptySet(), null);
 		final List<Patch> patches = Arrays.asList(Patch.FALADOR_TREE, Patch.FALADOR_HERB);
-		final Route route = plan(patches, config, noTeleports, Holdings.EMPTY);
+		final Route route = RoutePlanner.plan(patches, config, noTeleports, Holdings.EMPTY, new PohSetup());
 		assertEquals(Location.FALADOR_PARK, route.getStops().get(0).getLocation());
 		assertEquals(Departure.WALK, route.getStops().get(1).getDeparture());
 
 		config.setStartLocation(Location.GNOME_STRONGHOLD);
-		final Route gnomes = plan(
+		final Route gnomes = RoutePlanner.plan(
 			Arrays.asList(Patch.GNOME_STRONGHOLD_FRUIT_TREE, Patch.TREE_GNOME_VILLAGE_FRUIT_TREE), config,
-			AccessSnapshot.UNKNOWN, Holdings.EMPTY);
+			AccessSnapshot.UNKNOWN, Holdings.EMPTY, new PohSetup());
 		final RouteStop village = gnomes.getStops().get(1);
 		assertEquals(Location.TREE_GNOME_VILLAGE, village.getLocation());
 		assertEquals(TravelMethod.SPIRIT_TREE_TREE_GNOME_VILLAGE, village.getMethod());
+	}
+
+	@Test
+	public void ringByAStopIsAsFarAsArrivingThereByRing()
+	{
+		// The walk from CIR as measured on Shortest Path's map, not the old 28-tile size (docs/REBUILD.md)
+		assertEquals(Integer.valueOf(82), TravelTimes.fairyRingTiles(Location.FARMING_GUILD));
+		assertEquals(null, TravelTimes.fairyRingTiles(Location.TAVERLEY));
 	}
 
 	@Test
@@ -166,12 +172,12 @@ public class RoutePlannerTest
 		// 66 Agility: over the rocks north-west of Falador
 		final AccessSnapshot agile = new AccessSnapshot(true, Collections.emptyMap(),
 			Collections.singletonMap(Skill.AGILITY, 66), Collections.emptySet(), Collections.emptySet(), null);
-		final Route walking = plan(patches, config, agile, Holdings.EMPTY);
+		final Route walking = RoutePlanner.plan(patches, config, agile, Holdings.EMPTY, new PohSetup());
 		// One teleport into the pair, then a walk between them
 		assertEquals(Departure.WALK, walking.getStops().get(2).getDeparture());
 
 		config.setPreferWalking(false);
-		final Route fastest = plan(patches, config, AccessSnapshot.UNKNOWN, Holdings.EMPTY);
+		final Route fastest = RoutePlanner.plan(patches, config, AccessSnapshot.UNKNOWN, Holdings.EMPTY, new PohSetup());
 		assertEquals(Departure.DIRECT, fastest.getStops().get(2).getDeparture());
 	}
 
@@ -182,7 +188,7 @@ public class RoutePlannerTest
 		config.setRouteMode(RouteMode.META);
 		config.setStartLocation(Location.FARMING_GUILD);
 		final List<Patch> patches = Arrays.asList(Patch.TAVERLEY_TREE, Patch.LUMBRIDGE_TREE, Patch.FARMING_GUILD_TREE);
-		final Route route = plan(patches, config, AccessSnapshot.UNKNOWN, Holdings.EMPTY);
+		final Route route = RoutePlanner.plan(patches, config, AccessSnapshot.UNKNOWN, Holdings.EMPTY, new PohSetup());
 		assertEquals(Location.FARMING_GUILD, route.getStops().get(0).getLocation());
 		assertEquals(Location.LUMBRIDGE, route.getStops().get(1).getLocation());
 		assertEquals(Location.TAVERLEY, route.getStops().get(2).getLocation());
@@ -191,14 +197,7 @@ public class RoutePlannerTest
 	private static Route fromGuild(List<Patch> patches, RunConfig config)
 	{
 		return RoutePlanner.plan(patches, config, AccessSnapshot.UNKNOWN, Holdings.EMPTY, new PohSetup(),
-			AtlasPlayers.with(AccessSnapshot.UNKNOWN, Holdings.EMPTY), null, null, 0, Location.FARMING_GUILD);
-	}
-
-	/** The route on the travel atlas for this player, without a house. */
-	private static Route plan(List<Patch> patches, RunConfig config, AccessSnapshot access, Holdings holdings)
-	{
-		return RoutePlanner.plan(patches, config, access, holdings, new PohSetup(), AtlasPlayers.with(access, holdings),
-			null);
+			LearnedTimes.NONE, null, null, 0, Location.FARMING_GUILD);
 	}
 
 	@Test
@@ -227,8 +226,8 @@ public class RoutePlannerTest
 		assertEquals(Location.FARMING_GUILD, route.getStartsFrom());
 		assertTrue(route.setsOffFrom(Location.FARMING_GUILD));
 		assertEquals(TravelMethod.SPIRIT_TREE_GNOME_STRONGHOLD, route.getStops().get(0).getMethod());
-		assertNull(plan(Collections.singletonList(Patch.GNOME_STRONGHOLD_FRUIT_TREE), config,
-			AccessSnapshot.UNKNOWN, Holdings.EMPTY).getStartsFrom());
+		assertNull(RoutePlanner.plan(Collections.singletonList(Patch.GNOME_STRONGHOLD_FRUIT_TREE), config,
+			AccessSnapshot.UNKNOWN, Holdings.EMPTY, new PohSetup()).getStartsFrom());
 	}
 
 	@Test
@@ -238,7 +237,7 @@ public class RoutePlannerTest
 		config.setRouteMode(RouteMode.OFF);
 		config.setCustomOrder(Arrays.asList(Location.TAVERLEY, Location.LUMBRIDGE));
 		final List<Patch> patches = Arrays.asList(Patch.TAVERLEY_TREE, Patch.LUMBRIDGE_TREE, Patch.FARMING_GUILD_TREE);
-		final Route route = plan(patches, config, AccessSnapshot.UNKNOWN, Holdings.EMPTY);
+		final Route route = RoutePlanner.plan(patches, config, AccessSnapshot.UNKNOWN, Holdings.EMPTY, new PohSetup());
 		assertEquals(Location.TAVERLEY, route.getStops().get(0).getLocation());
 		assertEquals(Location.LUMBRIDGE, route.getStops().get(1).getLocation());
 		assertEquals(Location.FARMING_GUILD, route.getStops().get(2).getLocation());
@@ -255,8 +254,8 @@ public class RoutePlannerTest
 		levels.put(Skill.FARMING, 99);
 		final AccessSnapshot access = new AccessSnapshot(true, Collections.emptyMap(), levels,
 			Collections.emptySet(), Collections.emptySet(), null);
-		final Route route = plan(Arrays.asList(Patch.FARMING_GUILD_TREE, Patch.FALADOR_TREE,
-			Patch.VARROCK_TREE), config, access, holdings);
+		final Route route = RoutePlanner.plan(Arrays.asList(Patch.FARMING_GUILD_TREE, Patch.FALADOR_TREE,
+			Patch.VARROCK_TREE), config, access, holdings, new PohSetup());
 		return route.getStops().stream()
 			.filter(s -> s.getMethod() != null && s.getMethod().getItem() == TravelItem.SKILLS_NECKLACE
 				&& s.getDeparture() == Departure.DIRECT && !s.isNeedsSupplies())
@@ -320,6 +319,9 @@ public class RoutePlannerTest
 		assertTrue(RoutePlanner.stylePenalty(TravelStyle.PREFER_FREE, RoutePlanner.Cost.TABLET) > 0);
 		assertTrue(RoutePlanner.stylePenalty(TravelStyle.SAVE_CHARGES, RoutePlanner.Cost.CHARGES) > 0);
 		assertEquals(0, RoutePlanner.stylePenalty(TravelStyle.SAVE_CHARGES, RoutePlanner.Cost.RUNES), 1e-9);
+		// Fewest items: a tablet per stop costs more than shared runes or one house tablet
+		assertTrue(RoutePlanner.stylePenalty(TravelStyle.FEWEST_ITEMS, RoutePlanner.Cost.TABLET)
+			> RoutePlanner.stylePenalty(TravelStyle.FEWEST_ITEMS, RoutePlanner.Cost.HOUSE));
 	}
 
 	@Test
@@ -337,67 +339,8 @@ public class RoutePlannerTest
 			Collections.emptySet(), Collections.emptySet(), null);
 		final Holdings necklace = bank(ItemID.JEWL_NECKLACE_OF_SKILLS_6, 1);
 		config.setTravelStyle(TravelStyle.SAVE_CHARGES);
-		final RouteStop stop = plan(Collections.singletonList(Patch.FALADOR_TREE), config, access,
-			necklace).getStops().get(0);
+		final RouteStop stop = RoutePlanner.plan(Collections.singletonList(Patch.FALADOR_TREE), config, access,
+			necklace, new PohSetup()).getStops().get(0);
 		assertTrue(stop.getMethod() + "", stop.getMethod() == null || stop.getMethod().getItem() != TravelItem.SKILLS_NECKLACE);
-	}
-
-	@Test
-	public void withoutTheAtlasNoStopHasAWay()
-	{
-		// It couldn't be read: no way to any stop, rather than a route without travel (the Run tab says why)
-		final Route route = RoutePlanner.plan(Arrays.asList(Patch.FALADOR_TREE, Patch.CATHERBY_HERB),
-			new RunConfig().sanitise(), AccessSnapshot.UNKNOWN, Holdings.EMPTY, new PohSetup(), null, null);
-		assertEquals(2, route.getStops().size());
-		for (RouteStop stop : route.getStops())
-		{
-			assertEquals(Departure.NONE, stop.getDeparture());
-		}
-	}
-
-	/** Harmony Island from the standard book with no altar: its Arceuus teleport, the only way there, can't be cast. */
-	private static RouteStop harmonyIsland(AccessSnapshot access, Holdings holdings)
-	{
-		return plan(Collections.singletonList(Patch.HARMONY_ISLAND_HERB), new RunConfig().sanitise(),
-			access, holdings).getStops().get(0);
-	}
-
-	private static AccessSnapshot standardBook(boolean ironman)
-	{
-		final Map<Quest, QuestState> quests = new EnumMap<>(Quest.class);
-		quests.put(Quest.THE_GREAT_BRAIN_ROBBERY, QuestState.FINISHED);
-		final Map<Skill, Integer> levels = new EnumMap<>(Skill.class);
-		levels.put(Skill.MAGIC, 99);
-		levels.put(Skill.FARMING, 99);
-		return new AccessSnapshot(true, quests, levels, Collections.emptySet(), Collections.emptySet(), null,
-			Spellbook.STANDARD, Collections.emptySet(), 0, 0, ironman);
-	}
-
-	@Test
-	public void ironmenAreNotSentForATabletTheyCantBuy()
-	{
-		// Until the account is read it counts as a normal one
-		assertFalse(AccessSnapshot.UNKNOWN.isIronman());
-
-		// A normal account is told to get the tablet, timed on the atlas from where it lands
-		final RouteStop normal = harmonyIsland(standardBook(false), Holdings.EMPTY);
-		assertEquals(TravelMethod.HARMONY_ISLAND_TELEPORT, normal.getMethod());
-		assertTrue(normal.isNeedsSupplies());
-		assertTrue(normal.getBreakdown(), normal.getBreakdown().startsWith("not owned yet: Harmony Island Teleport 3 + walk")
-			&& normal.getLegSeconds() > 15);
-
-		// elzerma's group ironman can't buy one: no way there, rather than a tablet they can't get
-		final RouteStop ironman = harmonyIsland(standardBook(true), Holdings.EMPTY);
-		assertEquals(Departure.NONE, ironman.getDeparture());
-		assertNull(ironman.getMethod());
-		assertFalse(ironman.isNeedsSupplies());
-
-		// A tablet the ironman already holds, here in group storage, is still used
-		final Map<Holdings.Source, Map<Integer, Integer>> items = new EnumMap<>(Holdings.Source.class);
-		items.put(Holdings.Source.GROUP_STORAGE, Collections.singletonMap(ItemID.TELETAB_HARMONY, 1));
-		final RouteStop held = harmonyIsland(standardBook(true),
-			new Holdings(items, Collections.emptyMap(), Collections.emptySet(), true, false));
-		assertEquals(TravelMethod.HARMONY_ISLAND_TELEPORT, held.getMethod());
-		assertFalse(held.isNeedsSupplies());
 	}
 }

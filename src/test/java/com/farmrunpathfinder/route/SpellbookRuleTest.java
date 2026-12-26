@@ -15,7 +15,6 @@ import com.farmrunpathfinder.settings.RunConfig;
 import com.farmrunpathfinder.supply.Holdings;
 import com.farmrunpathfinder.supply.SupplyCalculator;
 import com.farmrunpathfinder.supply.SupplyPlan;
-import com.google.gson.Gson;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
@@ -44,7 +43,7 @@ public class SpellbookRuleTest
 		final RunConfig config = new RunConfig().sanitise();
 		config.setStartLocation(Location.PORT_PHASMATYS);
 		return RoutePlanner.plan(Collections.singletonList(Patch.PORT_PHASMATYS_HERB), config, access, Holdings.EMPTY,
-			new PohSetup(), AtlasPlayers.with(access, Holdings.EMPTY), null).getStops().get(0);
+			new PohSetup()).getStops().get(0);
 	}
 
 	@Test
@@ -62,8 +61,7 @@ public class SpellbookRuleTest
 	@Test
 	public void unreachableSpellIsATabletNotAnAltarSwitch()
 	{
-		// GitHub #2: standard book, no altar, runes preferred, and Port Phasmatys pinned to an Arceuus spell (as a
-		// guided test can)
+		// GitHub #2: standard book, no altar, runes preferred, and Port Phasmatys set to an Arceuus spell
 		final RunConfig config = new RunConfig().sanitise();
 		config.setEnabledTypes(java.util.EnumSet.of(com.farmrunpathfinder.data.PatchType.HERB));
 		for (Patch patch : Patch.values())
@@ -73,13 +71,12 @@ public class SpellbookRuleTest
 				config.getDisabledPatches().add(patch);
 			}
 		}
-		config.getTestTravel().put(Location.PORT_PHASMATYS, TravelMethod.FENKENSTRAINS_CASTLE_TELEPORT);
+		config.getTravel().put(Location.PORT_PHASMATYS, TravelMethod.FENKENSTRAINS_CASTLE_TELEPORT);
 		config.setUseRunesNotTabs(true);
 		final AccessSnapshot access = onBook(Spellbook.STANDARD, Collections.emptySet());
 
 		final RunSelection selection = RunSelector.select(config, access, p -> null, 0, true, Collections.emptyMap());
-		final Route route = RoutePlanner.plan(selection.getPatches(), config, access, Holdings.EMPTY, new PohSetup(),
-			AtlasPlayers.with(access, Holdings.EMPTY), null);
+		final Route route = RoutePlanner.plan(selection.getPatches(), config, access, Holdings.EMPTY, new PohSetup());
 		final SupplyPlan supplies = SupplyCalculator.calculate(config, access, Holdings.EMPTY, selection, route,
 			p -> null, id -> "item " + id, id -> 0);
 
@@ -96,8 +93,7 @@ public class SpellbookRuleTest
 		config.setStartLocation(Location.FARMING_GUILD);
 		final AccessSnapshot access = onBook(Spellbook.STANDARD, Collections.emptySet());
 		final Route route = RoutePlanner.plan(java.util.Arrays.asList(Patch.CATHERBY_HERB, Patch.FARMING_GUILD_HERB,
-			Patch.ARDOUGNE_HERB), config, access, Holdings.EMPTY, new PohSetup(), AtlasPlayers.with(access, Holdings.EMPTY),
-			Location.CATHERBY);
+			Patch.ARDOUGNE_HERB), config, access, Holdings.EMPTY, new PohSetup(), LearnedTimes.NONE, Location.CATHERBY);
 		final RouteStop first = route.getStops().get(0);
 		assertEquals(Location.CATHERBY, first.getLocation());
 		assertEquals(Departure.WALK, first.getDeparture());
@@ -127,20 +123,20 @@ public class SpellbookRuleTest
 			Collections.emptySet(), null, Spellbook.STANDARD, Collections.emptySet());
 		final RunConfig config = new RunConfig().sanitise();
 		config.setStartLocation(Location.CATHERBY);
-		config.getTestTravel().put(Location.CATHERBY, TravelMethod.CATHERBY_TELEPORT);
+		config.getTravel().put(Location.CATHERBY, TravelMethod.CATHERBY_TELEPORT);
 		return RoutePlanner.plan(Collections.singletonList(Patch.CATHERBY_HERB), config, standard, holdings,
-			new PohSetup(), AtlasPlayers.with(standard, holdings), null).getStops().get(0);
+			new PohSetup()).getStops().get(0);
 	}
 
 	@Test
-	public void pinnedSpellOffTheBookFallsBackToOneThatCanBeCast()
+	public void chosenSpellOffTheBookFallsBackToOneThatCanBeCast()
 	{
-		// GitHub #2: Catherby pinned to Catherby Teleport (Lunar) on the standard book, no altar, no tablet
+		// GitHub #2: Catherby set to Catherby Teleport (Lunar) on the standard book, no altar, no tablet
 		final RouteStop noTablet = catherby(Holdings.EMPTY);
 		assertEquals(TravelMethod.CAMELOT_TELEPORT, noTablet.getMethod());
 		assertFalse(noTablet.isNeedsSupplies());
 
-		// With the tablet the pinned teleport still works
+		// With the tablet the chosen teleport still works
 		final Map<Holdings.Source, Map<Integer, Integer>> items = new EnumMap<>(Holdings.Source.class);
 		items.put(Holdings.Source.INVENTORY, Collections.singletonMap(Spell.CATHERBY_TELEPORT.getTabletItemId(), 1));
 		final RouteStop tablet = catherby(new Holdings(items, Collections.emptyMap(), Collections.emptySet(), true,
@@ -150,29 +146,33 @@ public class SpellbookRuleTest
 	}
 
 	@Test
-	public void oldPicksAreIgnored()
+	public void chosenHowIsFollowedAndAutoIgnoresTheChoice()
 	{
-		// Standard book, no tablet, a house with Catherby on its nexus; saved before 2026-10-20 with Camelot Teleport
-		// picked for it
+		// Standard book, no tablet, Catherby on the nexus; the player picks Camelot Teleport cast directly
 		final Map<Quest, QuestState> quests = new EnumMap<>(Quest.class);
 		quests.put(Quest.LUNAR_DIPLOMACY, QuestState.FINISHED);
 		final Map<Skill, Integer> levels = new EnumMap<>(Skill.class);
 		levels.put(Skill.MAGIC, 99);
 		levels.put(Skill.FARMING, 99);
 		final AccessSnapshot standard = new AccessSnapshot(true, quests, levels, Collections.emptySet(),
-			Collections.emptySet(), com.farmrunpathfinder.data.poh.HousePortal.RIMMINGTON, Spellbook.STANDARD,
-			Collections.emptySet());
-		final RunConfig config = new Gson().fromJson("{\"travel\":{\"CATHERBY\":\"CAMELOT_TELEPORT\"},"
-			+ "\"travelHow\":{\"CATHERBY\":\"DIRECT\"}}", RunConfig.class).sanitise();
+			Collections.emptySet(), null, Spellbook.STANDARD, Collections.emptySet());
+		final RunConfig config = new RunConfig().sanitise();
 		config.setStartLocation(Location.FARMING_GUILD);
+		config.getTravel().put(Location.CATHERBY, TravelMethod.CAMELOT_TELEPORT);
+		config.getTravelHow().put(Location.CATHERBY, Departure.DIRECT);
 		final PohSetup poh = new PohSetup();
 		poh.getNexusDestinations().add(com.farmrunpathfinder.data.poh.PortalNexus.Destination.CATHERBY);
 
-		// The nexus is quicker than Camelot's walk, so the route takes it
 		final RouteStop stop = RoutePlanner.plan(Collections.singletonList(Patch.CATHERBY_HERB), config, standard,
-			Holdings.EMPTY, poh, AtlasPlayers.with(standard, Holdings.EMPTY), null).getStops().get(0);
-		assertEquals(TravelMethod.CATHERBY_TELEPORT, stop.getMethod());
-		assertEquals(Departure.POH_NEXUS, stop.getDeparture());
+			Holdings.EMPTY, poh).getStops().get(0);
+		assertEquals(TravelMethod.CAMELOT_TELEPORT, stop.getMethod());
+		assertEquals(Departure.DIRECT, stop.getDeparture());
+
+		// Auto (best) shown for the row ignores the choice: the nexus is quicker than Camelot's walk
+		final RouteStop auto = RoutePlanner.autoPick(Location.CATHERBY, config, standard, Holdings.EMPTY, poh,
+			LearnedTimes.NONE);
+		assertEquals(TravelMethod.CATHERBY_TELEPORT, auto.getMethod());
+		assertEquals(Departure.POH_NEXUS, auto.getDeparture());
 	}
 
 	private static AccessSnapshot lunarCaster(Spellbook book, int magic)
@@ -221,14 +221,11 @@ public class SpellbookRuleTest
 			}
 		}
 		config.setStartLocation(Location.FARMING_GUILD);
-		// Pinned, as the Spellbook Swap guided test does: Catherby Teleport is on Lunar and would win. Switching
-		// spellbook is off to start with (Travel tab), so on, as the guided test turns it on
-		config.getTestTravel().put(Location.CATHERBY, TravelMethod.CAMELOT_TELEPORT);
-		config.setSwitchSpellbooks(true);
+		config.getTravel().put(Location.CATHERBY, TravelMethod.CAMELOT_TELEPORT);
+		config.getTravelHow().put(Location.CATHERBY, Departure.DIRECT);
 		final AccessSnapshot lunar = lunarCaster(Spellbook.LUNAR, 99);
 		final RunSelection selection = RunSelector.select(config, lunar, p -> null, 0, true, Collections.emptyMap());
-		final Route route = RoutePlanner.plan(selection.getPatches(), config, lunar, Holdings.EMPTY, new PohSetup(),
-			AtlasPlayers.with(lunar, Holdings.EMPTY), null);
+		final Route route = RoutePlanner.plan(selection.getPatches(), config, lunar, Holdings.EMPTY, new PohSetup());
 		final SupplyPlan supplies = SupplyCalculator.calculate(config, lunar, Holdings.EMPTY, selection, route,
 			p -> null, id -> "item " + id, id -> 0);
 		final String warnings = String.join(" | ", supplies.getWarnings());

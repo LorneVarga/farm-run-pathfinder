@@ -1,15 +1,6 @@
 package com.farmrunpathfinder.data;
 
 import static com.farmrunpathfinder.data.Location.ALDARIN_HOPS;
-import static com.farmrunpathfinder.data.Location.AL_KHARID;
-import static com.farmrunpathfinder.data.Location.ARDOUGNE_MONASTERY;
-import static com.farmrunpathfinder.data.Location.AUBURNVALE;
-import static com.farmrunpathfinder.data.Location.CANIFIS;
-import static com.farmrunpathfinder.data.Location.CHAMPIONS_GUILD;
-import static com.farmrunpathfinder.data.Location.DRAYNOR_MANOR;
-import static com.farmrunpathfinder.data.Location.ETCETERIA;
-import static com.farmrunpathfinder.data.Location.FOSSIL_ISLAND_UNDERWATER;
-import static com.farmrunpathfinder.data.Location.RIMMINGTON;
 import static com.farmrunpathfinder.data.Location.ARDOUGNE_FARM;
 import static com.farmrunpathfinder.data.Location.BRIMHAVEN;
 import static com.farmrunpathfinder.data.Location.CATHERBY;
@@ -68,31 +59,10 @@ public final class MetaOrder
 	private static final List<Location> HOPS = Collections.unmodifiableList(Arrays.asList(
 		LUMBRIDGE_HOPS, SEERS_VILLAGE_HOPS, YANILLE_HOPS, ALDARIN_HOPS));
 
-	// Sprint 1b: the bush run from the guild round Asgarnia, Ardougne and Etceteria; the specials by type
-	private static final List<Location> BUSH = Collections.unmodifiableList(Arrays.asList(
-		FARMING_GUILD, CHAMPIONS_GUILD, RIMMINGTON, ARDOUGNE_MONASTERY, ETCETERIA));
-
-	private static final List<Location> CACTUS = Collections.unmodifiableList(Arrays.asList(FARMING_GUILD, AL_KHARID));
-
-	private static final List<Location> MUSHROOM = Collections.singletonList(CANIFIS);
-
-	private static final List<Location> BELLADONNA = Collections.unmodifiableList(Arrays.asList(DRAYNOR_MANOR, AUBURNVALE));
-
-	private static final List<Location> SEAWEED = Collections.singletonList(FOSSIL_ISLAND_UNDERWATER);
-
-	// Sprint 1c: the special trees by type
 	private static final List<Location> HARDWOOD = Collections.unmodifiableList(Arrays.asList(Location.FOSSIL_ISLAND,
-		Location.LOCUS_OASIS, Location.ANGLERS_RETREAT));
+		Location.LOCUS_OASIS));
 
-	private static final List<Location> CALQUAT = Collections.unmodifiableList(Arrays.asList(Location.TAI_BWO_WANNAI, KASTORI,
-		Location.THE_GREAT_CONCH));
-
-	private static final List<Location> GUILD_ONLY = Collections.singletonList(FARMING_GUILD);
-
-	private static final List<Location> SPIRIT_TREE = Collections.unmodifiableList(Arrays.asList(FARMING_GUILD, HOSIDIUS,
-		Location.PORT_SARIM, ETCETERIA, BRIMHAVEN));
-
-	private static final List<Location> CRYSTAL_TREE = Collections.singletonList(PRIFDDINAS);
+	private static final List<Location> CALQUAT = Collections.unmodifiableList(Arrays.asList(Location.TAI_BWO_WANNAI, KASTORI));
 
 	private MetaOrder()
 	{
@@ -128,27 +98,10 @@ public final class MetaOrder
 				return FLOWER;
 			case HOPS:
 				return HOPS;
-			case BUSH:
-				return BUSH;
-			case CACTUS:
-				return CACTUS;
-			case MUSHROOM:
-				return MUSHROOM;
-			case BELLADONNA:
-				return BELLADONNA;
-			case SEAWEED:
-				return SEAWEED;
 			case HARDWOOD:
 				return HARDWOOD;
 			case CALQUAT:
 				return CALQUAT;
-			case CELASTRUS:
-			case REDWOOD:
-				return GUILD_ONLY;
-			case SPIRIT_TREE:
-				return SPIRIT_TREE;
-			case CRYSTAL_TREE:
-				return CRYSTAL_TREE;
 			default:
 				throw new IllegalArgumentException("No meta order for " + type);
 		}

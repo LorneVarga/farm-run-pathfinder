@@ -1,6 +1,5 @@
 package com.farmrunpathfinder;
 
-import com.farmrunpathfinder.data.travel.TravelMethod;
 import com.farmrunpathfinder.data.travel.WalkGrid;
 import com.farmrunpathfinder.access.AccessChecker;
 import com.farmrunpathfinder.bank.FarmBankTab;
@@ -10,38 +9,23 @@ import com.farmrunpathfinder.access.PohDetector;
 import com.farmrunpathfinder.access.UnlockSpotter;
 import com.farmrunpathfinder.settings.SettingsStore;
 import com.farmrunpathfinder.supply.BottomlessBucketTracker;
-import com.farmrunpathfinder.supply.DailyUseTracker;
 import com.farmrunpathfinder.supply.Holdings;
 import com.farmrunpathfinder.supply.HoldingsTracker;
 import com.farmrunpathfinder.supply.ItemChargeTracker;
-import com.farmrunpathfinder.testing.TestRunner;
-import com.farmrunpathfinder.testing.TestView;
 import com.farmrunpathfinder.supply.SupplyLine;
 import com.farmrunpathfinder.supply.SupplyPlan;
 import com.farmrunpathfinder.route.RunOverrides;
 import com.farmrunpathfinder.route.RunPlan;
 import com.farmrunpathfinder.route.RunService;
-import com.farmrunpathfinder.route.TravelWays;
 import com.farmrunpathfinder.run.GuidanceOverlay;
 import com.farmrunpathfinder.run.HighlightOverlay;
 import com.farmrunpathfinder.run.HintArrowController;
-import com.farmrunpathfinder.run.InventoryCountOverlay;
 import com.farmrunpathfinder.run.ItemHighlightOverlay;
-import com.farmrunpathfinder.run.LeprechaunButtonOverlay;
-import com.farmrunpathfinder.run.LeprechaunClicks;
-import com.farmrunpathfinder.run.LeprechaunMenuHighlighter;
 import com.farmrunpathfinder.run.RunSession;
 import com.farmrunpathfinder.run.RunView;
 import com.farmrunpathfinder.run.SceneTracker;
 import com.farmrunpathfinder.run.ShortestPathBridge;
-import com.farmrunpathfinder.run.ShortestPathSecondOpinion;
 import com.farmrunpathfinder.run.SpellHighlightOverlay;
-import com.farmrunpathfinder.run.TabIconOverlay;
-import com.farmrunpathfinder.run.ChatOptions;
-import com.farmrunpathfinder.run.FairyRingLog;
-import com.farmrunpathfinder.run.TeleportMenuHighlighter;
-import com.farmrunpathfinder.run.TravelMenuOverlay;
-import com.farmrunpathfinder.tracking.ContractTracker;
 import com.farmrunpathfinder.tracking.PatchTracker;
 import com.farmrunpathfinder.ui.FarmRunPathfinderPanel;
 import com.google.inject.Provides;
@@ -60,11 +44,9 @@ import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
-import net.runelite.api.events.MenuOpened;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
-import net.runelite.api.events.PostClientTick;
 import net.runelite.api.events.ScriptCallbackEvent;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
@@ -80,7 +62,6 @@ import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
-import net.runelite.client.events.PluginMessage;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
@@ -93,9 +74,9 @@ import net.runelite.client.util.ImageUtil;
 @Slf4j
 @PluginDescriptor(
 	name = "Farm Run Pathfinder",
-	internalName = "farm-run-pathfinder",
-	description = "Plans and guides your farm runs: every patch type, the route, what to bring and each step",
-	tags = {"farming", "farm", "run", "herb", "tree", "fruit", "allotment", "route", "planner", "guide"}
+	description = "Plans and guides whole farm runs, hardwoods and calquats included, with a Shortest Path line for every step",
+	tags = {"farming", "farm", "run", "herb", "tree", "fruit", "allotment", "hardwood",
+		"calquat", "fossil island", "route", "planner", "shortest path"}
 )
 public class FarmRunPathfinderPlugin extends Plugin
 {
@@ -107,9 +88,6 @@ public class FarmRunPathfinderPlugin extends Plugin
 
 	@Inject
 	private PatchTracker patchTracker;
-
-	@Inject
-	private ContractTracker contractTracker;
 
 	@Inject
 	private SettingsStore settings;
@@ -130,19 +108,10 @@ public class FarmRunPathfinderPlugin extends Plugin
 	private ItemChargeTracker itemCharges;
 
 	@Inject
-	private DailyUseTracker dailyUses;
-
-	@Inject
 	private UnlockSpotter unlockSpotter;
 
 	@Inject
-	private TestRunner testRunner;
-
-	@Inject
 	private ShortestPathBridge shortestPath;
-
-	@Inject
-	private ShortestPathSecondOpinion secondOpinion;
 
 	@Inject
 	private RunService runService;
@@ -178,33 +147,6 @@ public class FarmRunPathfinderPlugin extends Plugin
 	private SpellHighlightOverlay spellHighlightOverlay;
 
 	@Inject
-	private TabIconOverlay tabIconOverlay;
-
-	@Inject
-	private LeprechaunButtonOverlay leprechaunButtonOverlay;
-
-	@Inject
-	private LeprechaunClicks leprechaunClicks;
-
-	@Inject
-	private TravelMenuOverlay travelMenuOverlay;
-
-	@Inject
-	private InventoryCountOverlay inventoryCountOverlay;
-
-	@Inject
-	private TeleportMenuHighlighter teleportMenuHighlighter;
-
-	@Inject
-	private LeprechaunMenuHighlighter leprechaunMenuHighlighter;
-
-	@Inject
-	private FairyRingLog fairyRingLog;
-
-	@Inject
-	private ChatOptions chatOptions;
-
-	@Inject
 	private SceneTracker sceneTracker;
 
 	@Inject
@@ -217,10 +159,6 @@ public class FarmRunPathfinderPlugin extends Plugin
 	private RunView shownRunView;
 	/** The holdings the Detected list last showed (a new object each time they change). */
 	private Holdings shownHoldings;
-	/** The Travel tab's ways as last shown (a new object each time something in them changes). */
-	private TravelWays shownWays;
-	/** The guided test as the Run tab last showed it. */
-	private TestView shownTestView = TestView.NONE;
 
 	/** What the bank tab last showed: each line, amount needed and colour (not exact counts held). */
 	private String bankTabContents = "";
@@ -233,7 +171,6 @@ public class FarmRunPathfinderPlugin extends Plugin
 		{
 			bottomlessBucket.reload();
 			itemCharges.reload();
-			dailyUses.reload();
 			holdingsTracker.markDirty();
 		});
 	};
@@ -243,22 +180,7 @@ public class FarmRunPathfinderPlugin extends Plugin
 	private NavigationButton navButton;
 
 	private WorldPoint lastTickLocation;
-	/** Ticks a new region's patches go unread after the tick it changed on, so the game has sent them (GitHub #35). */
-	private static final int REGION_SETTLE_TICKS = 1;
-	/** Ticks in the same region after the one it changed on, up to {@link #REGION_SETTLE_TICKS}. */
-	private int ticksInRegion;
-	/**
-	 * Ticks after a new area finishes loading before its patches are read: the game sends them about two ticks after
-	 * the load, which a balloon finishes after the player has already landed (GitHub #35).
-	 */
-	private static final int AREA_SETTLE_TICKS = 2;
-	/** The game tick a new area last finished loading on, or -1. */
-	private int areaLoadedTick = -1;
 	private boolean lastTickPostLogin;
-	/** The last game state, to tell a new area loading in game (a teleport) from logging in or hopping. */
-	private GameState lastGameState;
-	/** The area loading now started from being in game, not from logging in or hopping worlds. */
-	private boolean loadingInGame;
 	private int lastModalCloseTick;
 
 	@Override
@@ -267,14 +189,9 @@ public class FarmRunPathfinderPlugin extends Plugin
 		settings.load();
 		// Read the bundled walking grid now, not on the client thread when a route is first planned
 		WalkGrid.loaded();
-		// The travel atlas routes are planned on (docs/plans/travel-rework.md), read in the background
-		runService.startUp();
 		bottomlessBucket.reload();
 		itemCharges.reload();
-		dailyUses.reload();
 		accessChecker.requestRefresh();
-		// Developer client only: the check screenshots' folder, and old ones cleared
-		injector.getInstance(com.farmrunpathfinder.testing.CheckShots.class).startUp(getPluginDirectory());
 		panel = injector.getInstance(FarmRunPathfinderPanel.class);
 		settings.addListener(onSettingsReloaded);
 		settings.addSaveListener(onSettingsSaved);
@@ -285,10 +202,6 @@ public class FarmRunPathfinderPlugin extends Plugin
 		overlayManager.add(highlightOverlay);
 		overlayManager.add(itemHighlightOverlay);
 		overlayManager.add(spellHighlightOverlay);
-		overlayManager.add(tabIconOverlay);
-		overlayManager.add(leprechaunButtonOverlay);
-		overlayManager.add(travelMenuOverlay);
-		overlayManager.add(inventoryCountOverlay);
 		overlayManager.add(vineOverlay);
 
 		final BufferedImage icon = ImageUtil.loadImageResource(getClass(), "icon.png");
@@ -308,23 +221,16 @@ public class FarmRunPathfinderPlugin extends Plugin
 	{
 		settings.removeListener(onSettingsReloaded);
 		settings.removeSaveListener(onSettingsSaved);
-		runService.shutDown();
 		farmBankTab.shutDown();
 		seedVaultSection.shutDown();
 		overlayManager.remove(guidanceOverlay);
 		overlayManager.remove(highlightOverlay);
 		overlayManager.remove(itemHighlightOverlay);
 		overlayManager.remove(spellHighlightOverlay);
-		overlayManager.remove(tabIconOverlay);
-		overlayManager.remove(leprechaunButtonOverlay);
-		overlayManager.remove(travelMenuOverlay);
-		overlayManager.remove(inventoryCountOverlay);
 		overlayManager.remove(vineOverlay);
 		itemHighlightOverlay.clearCache();
 		clientThread.invoke(() ->
 		{
-			// A running guided test ends unreported and puts the player's settings back, as on logout
-			testRunner.onLoggedOut();
 			runSession.stop(false);
 			// Also puts the player's own Shortest Path settings back
 			shortestPath.clear();
@@ -340,17 +246,10 @@ public class FarmRunPathfinderPlugin extends Plugin
 		lastTickLocation = null;
 		lastTickPostLogin = false;
 		patchTracker.reset();
-		contractTracker.reset();
 		accessChecker.reset();
 		runService.reset();
 		runOverrides.clear();
 		log.debug("Farm Run Pathfinder stopped");
-	}
-
-	@Subscribe
-	public void onPluginMessage(PluginMessage event)
-	{
-		secondOpinion.onPluginMessage(event);
 	}
 
 	@Subscribe
@@ -363,23 +262,16 @@ public class FarmRunPathfinderPlugin extends Plugin
 		{
 			holdingsTracker.markDirty();
 		}
-		dailyUses.onGameTick();
 		pohDetector.onGameTick();
 		if (accessChecker.onGameTick())
 		{
 			rebuildSetupLater();
 			runService.markDirty();
 		}
-		runService.setRunUnderWay(runSession.isUnderWay());
 		if (runService.onGameTick())
 		{
 			final RunPlan plan = runService.getPlan();
 			showPlanLater(plan, true);
-			// Dev client: Shortest Path's own answer for each leg, beside the plugin's (docs/plans/travel-rework.md, T8)
-			if (log.isDebugEnabled() && !shortestPath.isDrawing())
-			{
-				secondOpinion.ask(plan);
-			}
 		}
 		// Detected (charges, leprechaun, bucket) follows what's held, even when the plan stays the same (a recharge)
 		final Holdings held = holdingsTracker.getHoldings();
@@ -390,17 +282,6 @@ public class FarmRunPathfinderPlugin extends Plugin
 			if (p != null)
 			{
 				SwingUtilities.invokeLater(p::refreshDetected);
-			}
-		}
-		// The Travel tab's ways, each with how it stands, worked out with the plan (a charge used, a level gained)
-		final TravelWays ways = runService.getTravelWays();
-		if (ways != shownWays)
-		{
-			shownWays = ways;
-			final FarmRunPathfinderPanel p = panel;
-			if (p != null)
-			{
-				SwingUtilities.invokeLater(() -> p.updateWays(ways));
 			}
 		}
 
@@ -417,15 +298,8 @@ public class FarmRunPathfinderPlugin extends Plugin
 			bankTabContents = contents;
 			farmBankTab.refresh();
 		}
-		testRunner.onGameTick();
 		hintArrow.update();
 		final RunView runView = runSession.getView();
-		final TestView testView = testRunner.getView();
-		if (!testView.equals(shownTestView))
-		{
-			shownTestView = testView;
-			showPlanLater(runService.getPlan(), client.getGameState() == GameState.LOGGED_IN);
-		}
 		if (!runView.equals(shownRunView))
 		{
 			if (shownRunView == null || shownRunView.getState() != runView.getState())
@@ -436,13 +310,6 @@ public class FarmRunPathfinderPlugin extends Plugin
 			shownRunView = runView;
 			showPlanLater(runService.getPlan(), client.getGameState() == GameState.LOGGED_IN);
 		}
-	}
-
-	/** A new area finished loading during a run: the guide's step, walking line and hint arrow are worked out now. */
-	private void areaLoadedDuringRun()
-	{
-		runSession.onAreaLoaded();
-		hintArrow.update();
 	}
 
 	/** Read the patches in range this tick (SPEC 9). */
@@ -460,35 +327,13 @@ public class FarmRunPathfinderPlugin extends Plugin
 			lastTickPostLogin = false;
 			return;
 		}
-		// The Farming Guild contract, read anywhere (docs/plans/farming-contracts.md); a change plans the run again
-		if (contractTracker.update())
-		{
-			runService.markDirty();
-		}
 
 		final WorldPoint location = lastTickLocation;
 		final Player player = client.getLocalPlayer();
 		lastTickLocation = player == null ? null : player.getWorldLocation();
 
-		// Skip ticks where the player crossed a region boundary, and the next one. Patches in different regions share
-		// varbits, so a reading taken before the game sends the new region's could be the last area's patch (GitHub #35:
-		// after the balloon from the Gnome Stronghold, the guide passed over Taverley's tree, which shares the
-		// Stronghold tree's FARMING_TRANSMIT_A, as if it were the magic tree just planted there)
+		// Skip ticks where the player crossed a region boundary
 		if (location == null || lastTickLocation == null || location.getRegionID() != lastTickLocation.getRegionID())
-		{
-			ticksInRegion = 0;
-			return;
-		}
-		if (ticksInRegion < REGION_SETTLE_TICKS)
-		{
-			ticksInRegion++;
-			return;
-		}
-		// And until two ticks after a new area loads, counted from the load, not the landing: from Castle Wars by balloon
-		// the player landed at tick 4185, the area loaded at 4186, and Taverley's tree read as weeds (the value from
-		// Castle Wars) at 4187 and as the maple to check at 4188 (elzerma's test, 2026-11-02). By teleport the load is
-		// as the player lands, so the wait above already covers it (Lumbridge: loaded at 4236, read right at 4238)
-		if (areaLoadedTick >= 0 && client.getTickCount() - areaLoadedTick < AREA_SETTLE_TICKS)
 		{
 			return;
 		}
@@ -511,19 +356,12 @@ public class FarmRunPathfinderPlugin extends Plugin
 		{
 			lastModalCloseTick = client.getTickCount();
 		}
-		if (event.getGroupId() == InterfaceID.FARMING_TOOLS)
-		{
-			leprechaunClicks.clear();
-		}
 	}
 
 	@Subscribe
 	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
 	{
-		// A guided test belongs to the account it started on
-		testRunner.onLoggedOut();
 		patchTracker.reset();
-		contractTracker.reset();
 		accessChecker.reset();
 		holdingsTracker.loadCaches();
 		runService.reset();
@@ -531,7 +369,6 @@ public class FarmRunPathfinderPlugin extends Plugin
 		settings.load();
 		bottomlessBucket.reload();
 		itemCharges.reload();
-		dailyUses.reload();
 		holdingsTracker.markDirty();
 		final FarmRunPathfinderPanel p = panel;
 		if (p != null)
@@ -543,39 +380,14 @@ public class FarmRunPathfinderPlugin extends Plugin
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event)
 	{
-		final GameState previous = lastGameState;
-		lastGameState = event.getGameState();
 		if (event.getGameState() == GameState.LOGGED_IN)
 		{
+			accessChecker.requestRefresh();
 			holdingsTracker.markDirty();
-			if (previous == GameState.LOADING)
-			{
-				areaLoadedTick = client.getTickCount();
-			}
-			// A new area loading in game during a run (a teleport) isn't a fresh start: the run keeps its plan, so quests
-			// aren't read again and the route isn't planned from nothing there, and the guide looks again straight away
-			// rather than at the next game tick (elzerma, 2026-10-30: "after teleporting somewhere it takes a second or two
-			// for the line to show")
-			if (previous == GameState.LOADING && loadingInGame && runSession.isUnderWay())
-			{
-				clientThread.invokeLater(this::areaLoadedDuringRun);
-			}
-			else
-			{
-				accessChecker.requestRefresh();
-				runService.reset();
-				// A run timing carries on after relogging, with the plan it was armed with, so no new plan comes to show the
-				// Run tab again after the login screen (elzerma, 2026-11-01: back in after the connection dropped mid-run, it
-				// still said "Log in to see your next run.")
-				if (runSession.isUnderWay())
-				{
-					showPlanLater(runService.getPlan(), true);
-				}
-			}
+			runService.reset();
 		}
 		else if (event.getGameState() == GameState.LOADING)
 		{
-			loadingInGame = previous == GameState.LOGGED_IN;
 			// Objects are spawned again once the new scene loads; NPCs nearby aren't, so keep those
 			sceneTracker.clearObjects();
 			pohDetector.onSceneLoading(client.getTopLevelWorldView().isInstance());
@@ -592,7 +404,6 @@ public class FarmRunPathfinderPlugin extends Plugin
 			// Give the player their own Shortest Path settings back while logged out; a run carrying on sends its walk
 			// again after relogging
 			shortestPath.clear();
-			testRunner.onLoggedOut();
 			sceneTracker.clear();
 			pohDetector.reset();
 			showPlanLater(RunPlan.EMPTY, false);
@@ -633,19 +444,10 @@ public class FarmRunPathfinderPlugin extends Plugin
 		{
 			final String message = Text.removeTags(event.getMessage());
 			runSession.onChatMessage(message);
-			if (bottomlessBucket.onChatMessage(message) | itemCharges.onChatMessage(message)
-				| dailyUses.onChatMessage(message))
+			if (bottomlessBucket.onChatMessage(message) | itemCharges.onChatMessage(message))
 			{
 				holdingsTracker.markDirty();
 			}
-			// A daily teleport refused for having no uses left: the leg is planned again once the holdings say so
-			final TravelMethod refused = dailyUses.takeRefused();
-			if (refused != null)
-			{
-				runSession.dailyUsedUp(refused);
-			}
-			// After the trackers, so a guided test sees their new counts
-			testRunner.onChatMessage(message);
 		}
 		else if (event.getType() == ChatMessageType.DIALOG
 			&& itemCharges.onChatMessage(Text.removeTags(event.getMessage())))
@@ -661,10 +463,6 @@ public class FarmRunPathfinderPlugin extends Plugin
 		if (event.getGroupId() == InterfaceID.POH_LOADING)
 		{
 			pohDetector.onHouseLoading();
-		}
-		if (event.getGroupId() == InterfaceID.FARMING_TOOLS)
-		{
-			runSession.onLeprechaunWindow();
 		}
 		farmBankTab.onWidgetLoaded(event);
 	}
@@ -689,33 +487,16 @@ public class FarmRunPathfinderPlugin extends Plugin
 		seedVaultSection.onScriptPostFired(event);
 	}
 
-	@Subscribe
-	public void onMenuOpened(MenuOpened event)
-	{
-		teleportMenuHighlighter.onMenuOpened(event);
-		leprechaunMenuHighlighter.onMenuOpened(event);
-	}
-
-	@Subscribe
-	public void onPostClientTick(PostClientTick event)
-	{
-		fairyRingLog.onPostClientTick();
-		chatOptions.onPostClientTick(runSession);
-	}
-
 	// After other plugins, so withdraw clicks are re-pointed last
 	@Subscribe(priority = -1)
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
 		runSession.onMenuOptionClicked(event);
-		itemHighlightOverlay.onMenuOptionClicked(event);
-		leprechaunClicks.onMenuOptionClicked(event);
 		bottomlessBucket.onMenuOptionClicked(event);
 		if (itemCharges.onMenuOptionClicked(event))
 		{
 			holdingsTracker.markDirty();
 		}
-		dailyUses.onMenuOptionClicked(event.getMenuOption(), event.getMenuTarget());
 		pohDetector.onMenuOptionClicked(event);
 		farmBankTab.onMenuOptionClicked(event);
 	}

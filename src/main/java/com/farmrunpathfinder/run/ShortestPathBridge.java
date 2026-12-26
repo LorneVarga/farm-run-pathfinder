@@ -7,31 +7,23 @@ import com.farmrunpathfinder.route.RouteStop;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import javax.inject.Inject;
 import javax.inject.Singleton;
-import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.events.PluginMessage;
-import net.runelite.client.plugins.Plugin;
-import net.runelite.client.plugins.PluginManager;
 
 /**
- * Asks the Shortest Path plugin (Plugin Hub) to draw the walk for our "run to ..." steps. Uses its public plugin
- * message API ("shortestpath" / "path" with a "target" point and a "config" map of overrides, and "clear"). The
- * overrides switch off every teleport, jewellery, transport, house and bank option for our path only, so it
- * draws just the walk; our own steps cover the travel. The overrides last until "clear", which also puts the
- * player's own Shortest Path settings back. Nothing happens if Shortest Path isn't installed or the "Walking lines"
- * setting is off. Client thread.
+ * Asks the Shortest Path plugin (Plugin Hub) to draw the way for every step of a run. Uses its public plugin message
+ * API ("shortestpath" / "path" with a "target" point and a "config" map of overrides, and "clear"). Before a teleport
+ * the overrides leave on only the kind of travel the step says, with items the player carries; once landed they leave
+ * only walking. They last until "clear", which also puts the player's own Shortest Path settings back. Nothing happens
+ * if Shortest Path isn't installed or the lines setting is off. Client thread.
  */
-@Slf4j
 @Singleton
 public class ShortestPathBridge
 {
 	private static final String NAMESPACE = "shortestpath";
-	/** Its name in the plugin list. */
-	private static final String PLUGIN_NAME = "Shortest Path";
 	/** Walking only: agility shortcuts and doors are left as the player has them. */
 	static final Map<String, Object> WALK_ONLY;
 
@@ -80,39 +72,15 @@ public class ShortestPathBridge
 
 	private final EventBus eventBus;
 	private final FarmRunPathfinderConfig config;
-	private final PluginManager pluginManager;
 	private WorldPoint target;
 	/** The ways to travel the drawn line may use. */
 	private Map<String, Object> targetWays;
-	/** The player was carried somewhere: the next target is sent even if it's the same one. */
-	private boolean sendAgain;
 
 	@Inject
-	ShortestPathBridge(EventBus eventBus, FarmRunPathfinderConfig config, PluginManager pluginManager)
+	ShortestPathBridge(EventBus eventBus, FarmRunPathfinderConfig config)
 	{
 		this.eventBus = eventBus;
 		this.config = config;
-		this.pluginManager = pluginManager;
-	}
-
-	/**
-	 * Our walking lines are on and Shortest Path is there to draw them, so its line shows the way and our steps needn't
-	 * spell it out (elzerma, 2026-10-18: "Follow line to patch").
-	 */
-	public boolean linesShown()
-	{
-		if (!config.shortestPathLines())
-		{
-			return false;
-		}
-		for (Plugin plugin : pluginManager.getPlugins())
-		{
-			if (PLUGIN_NAME.equals(plugin.getName()) && pluginManager.isPluginEnabled(plugin))
-			{
-				return true;
-			}
-		}
-		return false;
 	}
 
 	private static void showWhatToClick(Map<String, Object> config)
@@ -129,7 +97,7 @@ public class ShortestPathBridge
 	static Map<String, Object> waysFor(RouteStop stop)
 	{
 		final TravelMethod method = stop.getMethod();
-		if (stop.getDeparture().isViaHouse() || stop.getDeparture().isByTree() || stop.getAtlas() != null || method == null)
+		if (stop.getDeparture().isViaHouse() || stop.getDeparture().isByTree() || method == null)
 		{
 			return ANY_WAY;
 		}
@@ -176,16 +144,7 @@ public class ShortestPathBridge
 		ways.put("useTeleportationTablets", true);
 	}
 
-	/** Draw the walk to {@code point}: no teleports or rides. */
-	public void setTarget(WorldPoint point)
-	{
-		setTarget(point, WALK_ONLY);
-	}
-
-	/**
-	 * Draw the way to {@code point}, or clear it for null. Only sends a message when the target changes, or once after the
-	 * player was carried somewhere.
-	 */
+	/** Draw the way to {@code point}, or clear it for null. Only sends a message when the target or its ways change. */
 	public void setTarget(WorldPoint point, Map<String, Object> ways)
 	{
 		if (point == null || !config.shortestPathLines())
@@ -193,52 +152,25 @@ public class ShortestPathBridge
 			clear();
 			return;
 		}
-		if (!sends(point, target, sendAgain || !ways.equals(targetWays)))
+		if (point.equals(target) && ways.equals(targetWays))
 		{
 			return;
 		}
 		target = point;
 		targetWays = ways;
-		sendAgain = false;
 		final Map<String, Object> data = new HashMap<>();
 		data.put("target", point);
 		data.put("config", ways);
 		eventBus.post(new PluginMessage(NAMESPACE, "path", data));
-		log.debug("Walking line asked for: {} {}", point, LogClock.now());
-	}
-
-	/** Whether to ask Shortest Path for this target: a new one, or the same one again after the player was carried. */
-	static boolean sends(WorldPoint point, WorldPoint current, boolean again)
-	{
-		return again || !Objects.equals(point, current);
-	}
-
-	/** One of our walking lines is drawn, so Shortest Path is set to walking only until it's cleared. */
-	public boolean isDrawing()
-	{
-		return target != null;
-	}
-
-	/**
-	 * The player was carried somewhere (a teleport, a boat): the next target is sent even if it's the same one, as a
-	 * walk-only line asked for from the other side of the sea has no path and isn't drawn once they land (elzerma,
-	 * 2026-10-26). It waits for the guide's next target, given the same tick: sending the old one straight away started a
-	 * search Shortest Path dropped at once for the new one (elzerma, 2026-10-30).
-	 */
-	public void moved()
-	{
-		sendAgain = target != null;
 	}
 
 	public void clear()
 	{
-		sendAgain = false;
 		if (target != null)
 		{
 			target = null;
 			targetWays = null;
 			eventBus.post(new PluginMessage(NAMESPACE, "clear"));
-			log.debug("Walking line cleared {}", LogClock.now());
 		}
 	}
 }

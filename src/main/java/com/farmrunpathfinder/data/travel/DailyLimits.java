@@ -15,21 +15,10 @@ import net.runelite.api.gameval.VarbitID;
 public final class DailyLimits
 {
 	/**
-	 * The game value counting today's uses of each: they matched "You have used 1 of your 3 Ardougne Farm teleports
-	 * for today." and "You have used 1 of your 3 Cabbage teleports for today." But with all 3 of an Ardougne cloak 2's
-	 * used, a route still counted on it (elzerma, 2026-10-18; by its name the cloak's may hold only the count's low
-	 * bits), so what the game says in chat is kept too and the higher counts ({@code supply.DailyUseTracker}); the dev
-	 * log says when the two differ.
+	 * The game value counting today's uses of each, both confirmed in game: they matched "You have used 1 of
+	 * your 3 Ardougne Farm teleports for today." and "You have used 1 of your 3 Cabbage teleports for today."
 	 */
 	private static final Map<TravelMethod, Integer> USED_TODAY = new EnumMap<>(TravelMethod.class);
-	/**
-	 * The varbit holding the rest of a count split in two. The Ardougne cloak's is: ARDOUGNE_CLOAK_LOWBITS is one bit
-	 * (varp 635 bit 18, from when cloak 2 gave one farm teleport a day), so all 3 of a cloak 2's uses read as 1 and a
-	 * used-up cloak was planned (elzerma, 2026-10-18). Its high bits aren't in varp 635 (full) nor varbit 6070 (0 with
-	 * 3 used); {@code supply.DailyUseTracker} logs the game variables that change on a farm teleport, so the second use
-	 * of a day shows where they are. Until then, none: the low bit and the chat count.
-	 */
-	private static final Map<TravelMethod, Integer> HIGH_BITS = new EnumMap<>(TravelMethod.class);
 
 	static
 	{
@@ -41,26 +30,10 @@ public final class DailyLimits
 	{
 	}
 
-	/** Teleports limited per day, with the game value that counts today's uses (its low bits, when split). */
+	/** Teleports limited per day, with the game value that counts today's uses. */
 	public static Map<TravelMethod, Integer> usedTodayVarbits()
 	{
 		return Collections.unmodifiableMap(USED_TODAY);
-	}
-
-	/** The varbit with the high bits of a count split in two, for the teleports whose count is. */
-	public static Map<TravelMethod, Integer> usedTodayHighBits()
-	{
-		return Collections.unmodifiableMap(HIGH_BITS);
-	}
-
-	/**
-	 * A count split in two, put back together.
-	 *
-	 * @param lowWidth how many bits the low part has
-	 */
-	public static int combine(int low, int high, int lowWidth)
-	{
-		return low | high << lowWidth;
 	}
 
 	/**

@@ -3,69 +3,48 @@ package com.farmrunpathfinder.ui;
 import com.farmrunpathfinder.access.AccessChecker;
 import com.farmrunpathfinder.access.AccessSnapshot;
 import com.farmrunpathfinder.data.Location;
-import com.farmrunpathfinder.data.travel.TravelFamily;
-import com.farmrunpathfinder.data.travel.atlas.AtlasWays;
-import com.farmrunpathfinder.route.TravelWays;
+import com.farmrunpathfinder.data.Patch;
+import com.farmrunpathfinder.data.Requirement;
+import com.farmrunpathfinder.data.travel.FairyRingAccess;
+import com.farmrunpathfinder.data.travel.TravelItem;
+import com.farmrunpathfinder.data.travel.Spell;
+import com.farmrunpathfinder.data.travel.TravelKind;
+import com.farmrunpathfinder.data.travel.TravelMethod;
+import com.farmrunpathfinder.route.ChargeBudget;
+import com.farmrunpathfinder.route.Departure;
+import com.farmrunpathfinder.route.RouteStop;
+import com.farmrunpathfinder.route.RunService;
+import com.farmrunpathfinder.route.TravelPick;
 import com.farmrunpathfinder.settings.AccountSettings;
+import com.farmrunpathfinder.settings.PohSetup;
 import com.farmrunpathfinder.settings.RouteMode;
 import com.farmrunpathfinder.settings.RunConfig;
 import com.farmrunpathfinder.settings.SettingsStore;
 import com.farmrunpathfinder.settings.TravelStyle;
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.Graphics;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
-import javax.swing.Icon;
-import javax.swing.JCheckBox;
 import javax.swing.JComponent;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
-import javax.swing.border.EmptyBorder;
-import net.runelite.client.ui.ColorScheme;
-import net.runelite.client.ui.FontManager;
+import lombok.Value;
 
 /**
- * The Travel tab: how the route travels and the route itself. Every stop's way is planned for the player from the
- * travel atlas, so there's nothing to pick per stop (elzerma, 2026-10-20). Ways to travel says what the route may use
- * (sprint T7): each family on or off, and opened, each of its ways with how it stands for the player and its own on and
- * off ("don't use this way"), kept for the account whatever the preset.
+ * The Travel tab: defaults for every stop, the route, and how to reach each location.
  */
 class TravelPage extends SetupPanel
 {
-	/** Room for a family's or a way's line inside the section. */
-	private static final int ROW_WIDTH = CONTROL_WIDTH - 4;
-	/** A blank as wide as a row's chevron, so a family with nothing to open lines up with those that have. */
-	private static final Icon NO_CHEVRON = new Icon()
-	{
-		@Override
-		public void paintIcon(Component c, Graphics g, int x, int y)
-		{
-		}
+	/** Remembered like an open section: the Locations list shows every location. */
+	private static final String SHOW_ALL_LOCATIONS = "Show every location";
 
-		@Override
-		public int getIconWidth()
-		{
-			return 10;
-		}
-
-		@Override
-		public int getIconHeight()
-		{
-			return 10;
-		}
-	};
-
-	/** The families opened, kept while the client runs; their ways are only drawn while open. */
-	private final Set<TravelFamily> open = EnumSet.noneOf(TravelFamily.class);
-	/** The families and ways as last worked out with a plan (RunService). */
-	private TravelWays ways = TravelWays.EMPTY;
+	/** Location rows the player has open, kept across redraws. */
+	private final Set<Location> openRows = EnumSet.noneOf(Location.class);
+	/** Auto (best)'s picks; null until shown. */
+	private RunService runService;
+	/** The picks the page was last drawn with, to redraw only when they change. */
+	private Map<Location, TravelPick> shownPicks = Collections.emptyMap();
 
 	TravelPage(SettingsStore settings, AccessChecker accessChecker, Runnable changed)
 	{
@@ -73,248 +52,355 @@ class TravelPage extends SetupPanel
 		rebuild();
 	}
 
-	/** The families and ways worked out with the latest plan; redrawn only when something in them changed. */
-	void showWays(TravelWays latest)
+	@Override
+	void addSections(RunConfig config, AccountSettings account, AccessSnapshot access)
 	{
-		if (!latest.equals(ways))
+		add(travelDefaultsSection(config, access));
+		add(routeSection(config));
+		add(travelSection(config, access));
+	}
+
+	/** Show Auto (best)'s picks on the Travel page. */
+	void showAutoPicks(RunService runService)
+	{
+		this.runService = runService;
+		rebuild();
+	}
+
+	/** Redraw the Travel page if Auto (best)'s picks changed. Call on the Swing thread. */
+	void refreshAutoPicks()
+	{
+		if (runService != null && !runService.getAutoPicks().equals(shownPicks))
 		{
-			ways = latest;
 			rebuild();
 		}
 	}
 
-	@Override
-	void addSections(RunConfig config, AccountSettings account, AccessSnapshot access)
+	/** Settings for every stop; each location below can override its own teleport. */
+	private JComponent travelDefaultsSection(RunConfig config, AccessSnapshot access)
 	{
-		add(waysToTravelSection(config));
-		add(routeSection(config));
-	}
-
-	/** What the route may use, family by family, and how it chooses between ways. */
-	private JComponent waysToTravelSection(RunConfig config)
-	{
-		final CollapsibleSection s = section("Ways to travel").help("Each stop uses the quickest way you allow. Untick a "
-			+ "family, or open one and untick a way you can't or won't use: the route is planned again without it. The "
-			+ "families and ways you untick stay the same whichever preset you use.");
-		for (TravelFamily family : TravelFamily.values())
+		final CollapsibleSection s = section("Defaults for every stop");
+		final List<Choice<TravelStyle>> styles = new ArrayList<>();
+		for (TravelStyle style : TravelStyle.values())
 		{
-			s.addContent(familyRow(config, family));
+			styles.add(new Choice<>(style, style.getDisplayName(), true, style.getDescription()));
 		}
-		s.addContent(checkBox("Avoid the Wilderness", config.isAvoidWilderness(), true,
-			"On: no teleport, hop or walk into the Wilderness (the Ferox Enclave is safe). Off: the route may go through "
-				+ "it, where other players can attack you",
-			on -> saveRun(() -> config.setAvoidWilderness(on))));
-		s.addContent(checkBox("Switch spellbook to cast", config.isSwitchSpellbooks(), true,
-			"On: a spell from another spellbook can be cast after Spellbook Swap (on Lunar) or a trip to your house "
-				+ "altar, when that's quicker. Off: only spells on the spellbook you're on are cast",
-			on -> saveRun(() -> config.setSwitchSpellbooks(on))));
-		// Travel style and walking choose between the ways, so they're under Route (docs/plans/fresh-eyes-audit.md, T2)
+		s.addContent(label("Auto (best) picks"));
+		s.addContent(combo(styles, config.getTravelStyle(), st -> saveRun(() -> config.setTravelStyle(st))));
+		s.addContent(checkBox("Keep the last charge of my rechargeable jewellery", config.isKeepLastCharge(), true,
+			"Off: every charge is used. On: the last charge of your last skills necklace, glory, ring of wealth, combat "
+				+ "bracelet or teleport crystal is kept back, and another way is used instead",
+			on -> saveRun(() -> config.setKeepLastCharge(on))));
+		s.addContent(checkBox("Walk when it's nearly as quick as teleporting", config.isPreferWalking(), true,
+			"A walk up to about 20 seconds slower is used instead of a teleport, saving charges and clicks "
+				+ "(e.g. one Falador Teleport for Falador Park and Taverley)",
+			on -> saveRun(() -> config.setPreferWalking(on))));
+		s.addContent(spinnerRow("Stamina doses to bring", spinner(config.getStaminaDoses(), 0, 40, 1,
+			v -> saveRunQuietly(() -> config.setStaminaDoses(v)))));
+
+		final List<Choice<FairyRingAccess>> ways = new ArrayList<>();
+		ways.add(Choice.of(null, "Auto (best)"));
+		for (FairyRingAccess way : FairyRingAccess.values())
+		{
+			if (way == FairyRingAccess.NEARBY)
+			{
+				continue;
+			}
+			// Locked when no item for it can be used (the quest point cape also needs every quest done)
+			List<Requirement> missing = new ArrayList<>();
+			for (TravelItem item : way.getItems())
+			{
+				missing = access.missing(item.getRequirements());
+				if (missing.isEmpty())
+				{
+					break;
+				}
+			}
+			final boolean locked = !missing.isEmpty();
+			final String needs = "Needs: " + way.getItems().get(way.getItems().size() - 1).getDisplayName()
+				+ (way.getItems().size() > 1 ? " or higher" : "");
+			ways.add(new Choice<>(way, way.getDisplayName() + (locked ? " (locked)" : ""), !locked,
+				locked ? AccessSnapshot.describe(missing) : needs));
+		}
+		final String ringHelp = "How you get to a fairy ring when the stop before has none. The ring by the stop you "
+			+ "just finished is used whenever it's quicker, and your house ring is set in Account > My house.";
+		s.addContent(tip(label("Way to a fairy ring"), ringHelp));
+		s.addContent(tip(combo(ways, config.getFairyRingWay(), w -> saveRun(() -> config.setFairyRingWay(w))),
+			ringHelp));
 		return s;
 	}
 
-	/** A family's line: its tick box, its name and how many of its ways are ready; opened, each of its ways. */
-	private JComponent familyRow(RunConfig config, TravelFamily family)
+	/** A teleport and how it's used (directly, or through the house), as a dropdown entry. */
+	@Value
+	private static class Way
 	{
-		if (!family.isListed())
-		{
-			// Nothing to open: the house is set up on the Account tab, shortcuts go by Agility level
-			final JCheckBox tick = leadBox(config.isOn(family), family.getDescription(),
-				on -> saveRun(() -> config.setOn(family, on)));
-			return plainRow(tick, family.getDisplayName(), family == TravelFamily.HOUSE ? houseValue() : "by your level",
-				family.getDescription());
-		}
-		final TravelWays.Family listed = ways.get(family);
-		final JCheckBox tick = familyBox(config, family, listed);
-		final ExpandableRow row = new ExpandableRow(tick, family.getDisplayName(),
-			listed != null ? listed.summary() : "", family.getDescription(), false, ROW_WIDTH, open.contains(family),
-			opened ->
-			{
-				if (opened)
-				{
-					open.add(family);
-				}
-				else
-				{
-					open.remove(family);
-				}
-				SwingUtilities.invokeLater(this::rebuild);
-			});
-		if (!open.contains(family))
-		{
-			return row;
-		}
-		if (family == TravelFamily.TELEPORT_ITEMS)
-		{
-			row.addContent(checkBox("Keep the last charge of my jewellery", config.isKeepLastCharge(), true,
-				"Off: every charge is used. On: the last charge of your last skills necklace, glory, ring of wealth, "
-					+ "combat bracelet or teleport crystal is kept back, and another way is used instead",
-				on -> saveRun(() -> config.setKeepLastCharge(on))));
-		}
-		if (family == TravelFamily.TABLETS)
-		{
-			row.addContent(checkBox("Cast from runes, not tablets", config.isUseRunesNotTabs(), true,
-				"Off: a teleport's tablet is used when you have one. On: teleports you can cast are cast from runes, "
-					+ "and a tablet is only used for one you can't",
-				on -> saveRun(() -> config.setUseRunesNotTabs(on))));
-		}
-		if (listed == null)
-		{
-			row.addContent(note("Your ways show once you're logged in."));
-			return row;
-		}
-		if (listed.getWays().isEmpty())
-		{
-			row.addContent(note(family == TravelFamily.TABLETS ? "You don't own a teleport tablet or scroll."
-				: "You don't own a teleport item."));
-		}
-		for (TravelWays.Way way : listed.getWays())
-		{
-			row.addContent(wayRow(config, family, listed, way));
-		}
-		return row;
+		TravelMethod method;
+		Departure how;
 	}
 
 	/**
-	 * Where your house is, read from the game, on House's row (docs/plans/fresh-eyes-audit.md, T1): "set in Account > My
-	 * house" there cut the name to "H..." at the sidebar's width, and the pointer is in the row's hover.
+	 * One row per location: Auto (best)'s pick, or the teleport and how the player chose, and whether a spell
+	 * is cast from runes instead of its tablet.
 	 */
-	private String houseValue()
+	private JComponent travelSection(RunConfig config, AccessSnapshot access)
 	{
-		final AccessSnapshot access = accessChecker.getSnapshot();
-		if (!access.isKnown())
+		// Stops a run can include: a ticked, unlocked patch of a ticked run type
+		final Set<Location> inRuns = EnumSet.noneOf(Location.class);
+		for (Patch patch : Patch.values())
 		{
-			return "";
-		}
-		if (!access.hasHouse())
-		{
-			return "No house";
-		}
-		return access.getHousePortal() != null ? access.getHousePortal().getDisplayName() : "Unknown place";
-	}
-
-	/** Off while the family is turned off, whatever its ways are set to; partly on with a usable way turned off. */
-	private static GroupTick familyTick(RunConfig config, TravelFamily family, TravelWays.Family listed)
-	{
-		if (!config.isOn(family))
-		{
-			return GroupTick.OFF;
-		}
-		if (listed != null)
-		{
-			for (TravelWays.Way way : listed.getWays())
+			if (config.getEnabledTypes().contains(patch.getType()) && config.isPatchSelected(patch)
+				&& access.missingFor(patch).isEmpty())
 			{
-				if (way.getState() == TravelWays.State.READY && config.getWaysOff().contains(way.getKey()))
+				inRuns.add(patch.getLocation());
+			}
+		}
+		int overridden = 0;
+		for (Location location : Location.values())
+		{
+			overridden += isOverridden(config, location) ? 1 : 0;
+		}
+		final boolean showAll = settings.isSectionOpen(SHOW_ALL_LOCATIONS);
+		final Map<Location, TravelPick> picks = runService != null ? runService.getAutoPicks()
+			: Collections.emptyMap();
+		shownPicks = picks;
+
+		final CollapsibleSection s = section("Locations", overrides(overridden));
+		s.help("Auto (best) shows what it picked for each stop, by the style above. Click a stop to "
+			+ "choose a teleport and "
+			+ "how to use it instead; that overrides Auto for that stop. Tablets are used before runes.");
+		s.addContent(checkBox("Show every location", showAll, true,
+			"Off: only stops your runs can include, plus any you've changed",
+			on ->
+			{
+				settings.setSectionOpen(SHOW_ALL_LOCATIONS, on);
+				SwingUtilities.invokeLater(changed);
+			}));
+		for (Location location : Location.values())
+		{
+			if (!showAll && !inRuns.contains(location) && !isOverridden(config, location))
+			{
+				continue;
+			}
+			final TravelPick pick = picks.get(location);
+			final String auto = pick != null ? pick.describe() : null;
+			final List<Choice<Way>> choices = new ArrayList<>();
+			choices.add(Choice.of(null, auto != null ? "Auto (best): " + auto : "Auto (best)"));
+			for (TravelMethod method : TravelMethod.values())
+			{
+				if (method.getDestination() == location)
 				{
-					return GroupTick.PARTLY;
+					for (Departure how : waysToUse(method))
+					{
+						choices.add(wayChoice(new Way(method, how), location, access));
+					}
 				}
 			}
-		}
-		return GroupTick.ON;
-	}
 
-	/** A family's tick box: clicked when ticked, the family goes off; otherwise it goes on with every way on. */
-	private JCheckBox familyBox(RunConfig config, TravelFamily family, TravelWays.Family listed)
-	{
-		return groupBox(familyTick(config, family, listed), family.getDescription(), on -> saveRun(() ->
-		{
-			config.setOn(family, on);
-			if (on)
+			final TravelMethod chosen = config.getTravel().get(location);
+			final Departure chosenHow = config.getTravelHow().get(location);
+			final Way selected = chosen != null ? new Way(chosen, chosenHow != null ? chosenHow : Departure.DIRECT)
+				: null;
+			final String way = selected != null ? wayLabel(selected, location) : auto;
+			final ExpandableRow row = new ExpandableRow(location.getDisplayName(),
+				way != null ? shortWay(way) : "No way yet",
+				selected != null ? way : way != null ? "Auto: " + way : "Auto: no unlocked way here",
+				isOverridden(config, location), CONTROL_WIDTH, openRows.contains(location),
+				open ->
+				{
+					if (open)
+					{
+						openRows.add(location);
+					}
+					else
+					{
+						openRows.remove(location);
+					}
+				});
+			s.addContent(row);
+			row.addContent(combo(choices, selected,
+				w -> saveRun(() ->
+				{
+					if (w == null)
+					{
+						config.getTravel().remove(location);
+						config.getTravelHow().remove(location);
+					}
+					else
+					{
+						config.getTravel().put(location, w.getMethod());
+						config.getTravelHow().put(location, w.getHow());
+					}
+				})));
+
+			// Tablets come first; a spell the player can cast may use runes here instead
+			final Spell spell = selected != null
+				? (selected.getHow() == Departure.DIRECT ? selected.getMethod().getSpell() : null)
+				: pick != null && pick.getStop().getDeparture() == Departure.DIRECT && pick.getStop().getMethod() != null
+				? pick.getStop().getMethod().getSpell() : null;
+			final boolean runesHere = config.getRunesNotTabsAt().contains(location);
+			if (runesHere || (spell != null && spell.hasTablet() && access.canCast(spell)))
 			{
-				config.getWaysOff().removeIf(key -> AtlasWays.familyOf(key) == family);
+				row.addContent(checkBox("Use runes instead of a tablet", runesHere, true,
+					"Cast this stop's teleport from runes even when you have its tablet",
+					on -> saveRun(() ->
+					{
+						if (on)
+						{
+							config.getRunesNotTabsAt().add(location);
+						}
+						else
+						{
+							config.getRunesNotTabsAt().remove(location);
+						}
+					})));
 			}
-		}));
+		}
+		return s;
 	}
 
 	/**
-	 * One way: ticked while the route may use it, unticked once the player turns it off ("don't use this way") or its
-	 * family is off; greyed out and not tickable while it can't be used, ticking itself once it can (elzerma,
-	 * 2026-10-20). Why it can't is on hover. Ticking one in a family that's off turns the family on for that way alone.
+	 * A way short enough to share a line with the stop's name (elzerma): "Falador Teleport, then rocks or gate into
+	 * Taverley (runes)" is "Falador Teleport", "Quetzal whistle (Kastori)" is "Quetzal whistle".
 	 */
-	private JComponent wayRow(RunConfig config, TravelFamily family, TravelWays.Family listed, TravelWays.Way way)
+	static String shortWay(String way)
 	{
-		final boolean usable = way.getState() == TravelWays.State.READY;
-		final boolean familyOn = config.isOn(family);
-		final boolean on = familyOn && !config.getWaysOff().contains(way.getKey());
-		return checkBox(way.getName(), usable && on, usable, UiText.tooltip(way.getDetail(), 250), ticked -> saveRun(() ->
+		int end = way.length();
+		for (String cut : new String[]{", ", " (", " - "})
 		{
-			if (!ticked)
+			final int at = way.indexOf(cut);
+			if (at > 0 && at < end)
 			{
-				config.getWaysOff().add(way.getKey());
-				return;
+				end = at;
 			}
-			if (!familyOn)
-			{
-				config.setOn(family, true);
-				for (TravelWays.Way other : listed.getWays())
-				{
-					config.getWaysOff().add(other.getKey());
-				}
-			}
-			config.getWaysOff().remove(way.getKey());
-		}));
+		}
+		return way.substring(0, end);
 	}
 
-	/** A family with nothing to open: its tick box, name and a short value on one line, like the others. */
-	private static JComponent plainRow(JCheckBox tick, String name, String value, String tooltip)
+	/** Every way a method can be used: directly, and through the house where the house has it. */
+	private static List<Departure> waysToUse(TravelMethod method)
 	{
-		final Card card = new Card(new BorderLayout(8, 0));
-		tick.setOpaque(false);
-		card.add(tick, BorderLayout.WEST);
-		final JLabel label = new JLabel(name, NO_CHEVRON, JLabel.LEFT);
-		label.setIconTextGap(6);
-		label.setFont(FontManager.getRunescapeSmallFont());
-		label.setForeground(Color.WHITE);
-		card.add(label, BorderLayout.CENTER);
-		final JLabel right = new JLabel(value);
-		right.setFont(FontManager.getRunescapeSmallFont());
-		right.setForeground(Color.WHITE);
-		card.add(right, BorderLayout.EAST);
-		card.setToolTipText(UiText.tooltip(tooltip, 250));
-		final JPanel wrapper = new JPanel(new BorderLayout());
-		wrapper.setBackground(ColorScheme.DARK_GRAY_COLOR);
-		wrapper.setBorder(new EmptyBorder(0, 0, 3, 0));
-		wrapper.add(card, BorderLayout.CENTER);
-		wrapper.setMaximumSize(new Dimension(Integer.MAX_VALUE, wrapper.getPreferredSize().height));
-		return wrapper;
+		final List<Departure> ways = new ArrayList<>();
+		ways.add(Departure.DIRECT);
+		if (method.getNexus() != null)
+		{
+			ways.add(Departure.POH_NEXUS);
+		}
+		if (method.getJewelleryBox() != null)
+		{
+			ways.add(Departure.POH_JEWELLERY_BOX);
+		}
+		if (method.getKind() == TravelKind.FAIRY_RING)
+		{
+			ways.add(Departure.POH_FAIRY_RING);
+		}
+		if (method.getKind() == TravelKind.SPIRIT_TREE)
+		{
+			ways.add(Departure.POH_SPIRIT_TREE);
+		}
+		return ways;
+	}
+
+	/** e.g. "Camelot Teleport (tablet)", "House portal nexus: Catherby Teleport". */
+	private String wayLabel(Way way, Location location)
+	{
+		final Spell spell = way.getMethod().getSpell();
+		final boolean tablet = spell != null && way.getHow() == Departure.DIRECT && runService != null
+			&& runService.usesTablet(spell, location);
+		return new TravelPick(new RouteStop(location, way.getMethod(), way.getHow(), 0, false), tablet).describe();
+	}
+
+	/** A dropdown entry, greyed out with the reason when it can't be used. */
+	private Choice<Way> wayChoice(Way way, Location location, AccessSnapshot access)
+	{
+		final TravelMethod method = way.getMethod();
+		final List<Requirement> missing = access.missingFor(method);
+		if (!missing.isEmpty())
+		{
+			return new Choice<>(way, wayLabel(way, location) + " (locked)", false, AccessSnapshot.describe(missing));
+		}
+		final PohSetup poh = settings.editAccount().getPoh();
+		final boolean inHouse;
+		switch (way.getHow())
+		{
+			case POH_NEXUS:
+				inHouse = poh.getNexusDestinations().contains(method.getNexus());
+				break;
+			case POH_JEWELLERY_BOX:
+				inHouse = poh.getJewelleryBox() != null && poh.getJewelleryBox().includes(method.getJewelleryBox());
+				break;
+			case POH_FAIRY_RING:
+				inHouse = poh.isFairyRing();
+				break;
+			case POH_SPIRIT_TREE:
+				inHouse = poh.isSpiritTree();
+				break;
+			default:
+				inHouse = true;
+				break;
+		}
+		if (!inHouse)
+		{
+			return new Choice<>(way, wayLabel(way, location) + " (not in your house)", false,
+				"Set your house's furniture in Account > My house");
+		}
+		// A spell that can't be cast right now still works as a tablet, so say why rather than lock it
+		final Spell spell = method.getSpell();
+		if (way.getHow() == Departure.DIRECT && method.getKind() == TravelKind.SPELL && access.isKnown()
+			&& !access.canCast(spell))
+		{
+			final String why = !access.isOnSpellbook(spell) ? title(spell.getSpellbook().name()) + " spellbook"
+				: "needs " + spell.getMagicLevel() + " Magic";
+			return new Choice<>(way, method.getDisplayName() + " (tablet only: " + why + ")", true,
+				"You can't cast this right now (" + why + "). It's used if you carry its teleport tablet; "
+					+ "otherwise another way is picked.");
+		}
+		// Uses left today (Ardougne cloak 2/3, Explorer's ring 2)
+		final Integer today = way.getHow() == Departure.DIRECT ? ChargeBudget.leftToday(method, holdings.get()) : null;
+		if (today != null)
+		{
+			return new Choice<>(way, wayLabel(way, location) + (today == 0 ? " (used up today)"
+				: " (" + today + " left today)"), true, "Limited per day; resets each day");
+		}
+		// Charges held, pooled across every piece of the item
+		final TravelItem item = way.getHow() == Departure.DIRECT ? method.getItem() : null;
+		final Integer charges = item != null ? ChargeBudget.held(item, holdings.get()) : null;
+		if (charges != null)
+		{
+			return new Choice<>(way, wayLabel(way, location) + (charges == 0 ? " (no charges)"
+				: " (" + charges + (charges == 1 ? " charge)" : " charges)")), true,
+				"Charges are shared by every teleport this item has, across the whole run");
+		}
+		return new Choice<>(way, wayLabel(way, location), true, method.getNote());
 	}
 
 	private JComponent routeSection(RunConfig config)
 	{
 		final CollapsibleSection s = section("Route");
-		// Order and Travel style on one line each; Start at keeps its full width, as places' names are long
-		// (docs/plans/fresh-eyes-audit.md, T4)
-		final int width = labelWidth(Arrays.asList("Order", "Travel style"));
-		final String orderHelp = "Fastest: the quickest order from where you are. The wiki's order: the OSRS Wiki's. My "
-			+ "own order: drag the stops in the route list on the Run tab.";
-		final JComponent order = tip(combo(enumChoices(RouteMode.values()), config.getRouteMode(),
-			m -> saveRun(() -> config.setRouteMode(m))), orderHelp);
-		s.addContent(tip(labeled("Order", order, width), orderHelp));
+		final String orderHelp = "Autopilot finds the quickest order; Meta follows the wiki's order; Off keeps your "
+			+ "own: drag the stops in the route list on the Run tab.";
+		s.addContent(tip(label("Order"), orderHelp));
+		s.addContent(tip(combo(enumChoices(RouteMode.values()), config.getRouteMode(),
+			m -> saveRun(() -> config.setRouteMode(m))), orderHelp));
 		final List<Choice<Location>> starts = new ArrayList<>();
 		starts.add(Choice.of(null, "Anywhere (quickest)"));
 		for (Location location : Location.values())
 		{
 			starts.add(Choice.of(location, location.getDisplayName()));
 		}
-		final String startHelp = "Anywhere lets the plugin choose; if you're standing at or near one of the run's stops, "
-			+ "the run starts there either way.";
+		final String startHelp = "Where the run starts. Anywhere lets the plugin choose; if you're standing at or near "
+			+ "one of the run's stops, the run starts there either way.";
 		s.addContent(tip(label("Start at"), startHelp));
 		s.addContent(tip(combo(starts, config.getStartLocation(), l -> saveRun(() -> config.setStartLocation(l))),
 			startHelp));
-		s.addContent(checkBox("Finish near a bank", config.isEndNearBank(), true,
-			"Counts the trip from the last stop to a bank when choosing the order, so the run ends near one.",
+		s.addContent(checkBox("Finish near a bank", config.isEndNearBank(), true, null,
 			on -> saveRun(() -> config.setEndNearBank(on))));
-		// How the route chooses between ways, from Ways to travel (docs/plans/fresh-eyes-audit.md, T2)
-		final List<Choice<TravelStyle>> styles = new ArrayList<>();
-		for (TravelStyle style : TravelStyle.values())
-		{
-			styles.add(new Choice<>(style, style.getDisplayName(), true, style.getDescription()));
-		}
-		s.addContent(labeled("Travel style", combo(styles, config.getTravelStyle(),
-			st -> saveRun(() -> config.setTravelStyle(st))), width));
-		s.addContent(checkBox("Walk when nearly as quick", config.isPreferWalking(), true,
-			"A walk up to about 20 seconds slower is used instead of a teleport, saving charges and clicks "
-				+ "(e.g. one Falador Teleport for Falador Park and Taverley)",
-			on -> saveRun(() -> config.setPreferWalking(on))));
 		return s;
 	}
+
+	/** A chosen teleport, or runes instead of a tablet at this stop. */
+	private static boolean isOverridden(RunConfig config, Location location)
+	{
+		return config.getTravel().containsKey(location) || config.getRunesNotTabsAt().contains(location);
+	}
+
 }

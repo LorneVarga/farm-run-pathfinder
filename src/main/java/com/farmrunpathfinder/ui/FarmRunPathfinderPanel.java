@@ -6,21 +6,14 @@ import com.farmrunpathfinder.settings.SettingsStore;
 import com.farmrunpathfinder.route.RunOverrides;
 import com.farmrunpathfinder.route.RunPlan;
 import com.farmrunpathfinder.route.RunService;
-import com.farmrunpathfinder.route.TravelWays;
 import com.farmrunpathfinder.run.RunSession;
 import com.farmrunpathfinder.run.RunTimings;
 import com.farmrunpathfinder.run.RunView;
 import com.farmrunpathfinder.supply.HoldingsTracker;
-import com.farmrunpathfinder.testing.TestRunner;
-import com.farmrunpathfinder.testing.TestView;
 import com.farmrunpathfinder.tracking.PatchTracker;
 import java.awt.BorderLayout;
-import java.util.ArrayList;
-import java.util.List;
 import javax.inject.Inject;
 import javax.swing.BoxLayout;
-import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
@@ -46,23 +39,14 @@ public class FarmRunPathfinderPanel extends PluginPanel
 	private final SettingsPage settingsPanel;
 	/** Built after the Run tab, which can switch to the Account tab. */
 	private TabBar tabs;
-	private final RunSession runSession;
 	private final Timer refreshTimer;
-	private final SettingsStore settings;
-	private final TestRunner testRunner;
-	/** The "I NEED YOUR HELP!" button at the bottom of each tab, whose count changes as tests are run. */
-	private final List<JButton> helpButtons = new ArrayList<>();
 
 	@Inject
 	public FarmRunPathfinderPanel(SettingsStore settings, AccessChecker accessChecker, PatchTracker patchTracker,
 		RunOverrides runOverrides, RunService runService, RunSession runSession, ClientThread clientThread,
 		FarmRunPathfinderConfig config, ConfigManager configManager,
-		ColorPickerManager colorPickers, HoldingsTracker holdingsTracker, RunTimings timings,
-		TestRunner testRunner)
+		ColorPickerManager colorPickers, HoldingsTracker holdingsTracker, RunTimings timings)
 	{
-		this.runSession = runSession;
-		this.settings = settings;
-		this.testRunner = testRunner;
 		setLayout(new BorderLayout());
 		setBorder(new EmptyBorder(6, 6, 6, 6));
 		setBackground(ColorScheme.DARK_GRAY_COLOR);
@@ -117,18 +101,6 @@ public class FarmRunPathfinderPanel extends PluginPanel
 				}
 
 				@Override
-				public void bankForMissing()
-				{
-					clientThread.invoke(runSession::bankForMissing);
-				}
-
-				@Override
-				public void skipMissing()
-				{
-					clientThread.invoke(runSession::skipMissing);
-				}
-
-				@Override
 				public void openUnlocks()
 				{
 					accountPanel.revealUnlocks();
@@ -147,49 +119,6 @@ public class FarmRunPathfinderPanel extends PluginPanel
 				{
 					return holdingsTracker.hasSeenSeedVault();
 				}
-
-				@Override
-				public Double pace()
-				{
-					return timings.pace();
-				}
-
-				@Override
-				public TestView testView()
-				{
-					return testRunner.getView();
-				}
-
-				@Override
-				public void answerTest(boolean yes)
-				{
-					testRunner.answer(yes);
-				}
-
-				@Override
-				public void skipTestStep()
-				{
-					testRunner.skip();
-				}
-
-				@Override
-				public void cancelTest()
-				{
-					testRunner.cancel();
-				}
-
-				@Override
-				public void openTestReport()
-				{
-					testRunner.openReport();
-				}
-
-				@Override
-				public void closeTestReport()
-				{
-					testRunner.closeReport();
-					runPanel.refresh();
-				}
 			});
 		// Presets cover Farm and Travel, so they're managed under the Run tab's preset picker
 		presetsPanel = new PresetsPage(settings, accessChecker, this::rebuildSetup);
@@ -198,7 +127,6 @@ public class FarmRunPathfinderPanel extends PluginPanel
 		runStack.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		runPanel.setAlignmentX(LEFT_ALIGNMENT);
 		runStack.add(runPanel);
-		runStack.add(helpButton());
 		final JPanel run = new JPanel(new BorderLayout());
 		run.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		run.add(runStack, BorderLayout.NORTH);
@@ -220,18 +148,17 @@ public class FarmRunPathfinderPanel extends PluginPanel
 			settings.resetAccountAndPresets();
 			timings.clear();
 		});
-		settingsPanel.showHelpList(testRunner, () -> tabs.select("Run"));
-		settingsPanel.showProblemReport(runService::problemSummary);
 		settingsPanel.showHoldings(holdingsTracker::getHoldings);
+		travelPanel.showHoldings(holdingsTracker::getHoldings);
+		travelPanel.showAutoPicks(runService);
 
 		tabs = new TabBar(display);
 		tabs.setBorder(new EmptyBorder(0, 0, 6, 0));
 		tabs.addTab("Run", TabIcon.RUN, run);
-		tabs.addTab("Farm", TabIcon.FARM, top(farmPanel, helpButton()));
-		tabs.addTab("Travel", TabIcon.TRAVEL, top(travelPanel, helpButton()));
-		tabs.addTab("Account", TabIcon.ACCOUNT, top(accountPanel, helpButton()));
-		// No help link here: the list itself is the last section
-		tabs.addTab("Settings", TabIcon.SETTINGS, top(settingsPanel, null));
+		tabs.addTab("Farm", TabIcon.FARM, top(farmPanel));
+		tabs.addTab("Travel", TabIcon.TRAVEL, top(travelPanel));
+		tabs.addTab("Account", TabIcon.ACCOUNT, top(accountPanel));
+		tabs.addTab("Settings", TabIcon.SETTINGS, top(settingsPanel));
 
 		add(tabs, BorderLayout.NORTH);
 		add(display, BorderLayout.CENTER);
@@ -259,12 +186,7 @@ public class FarmRunPathfinderPanel extends PluginPanel
 		runPanel.update(plan, loggedIn);
 		// The supply plan is redone when holdings change, so the Detected lines may have too
 		settingsPanel.refreshDetected();
-	}
-
-	/** Shows the Travel tab's families and ways as the latest plan worked them out. Call on the Swing thread. */
-	public void updateWays(TravelWays ways)
-	{
-		travelPanel.showWays(ways);
+		travelPanel.refreshAutoPicks();
 	}
 
 	/** Rebuilds the settings tabs from saved settings and account access. Call on the Swing thread. */
@@ -277,39 +199,16 @@ public class FarmRunPathfinderPanel extends PluginPanel
 		presetsPanel.rebuild();
 		// The Run tab shows the run types and preset from the same settings
 		runPanel.refresh();
-		for (JButton button : helpButtons)
-		{
-			HelpWanted.refresh(button, settings, testRunner.asDeveloper());
-		}
 	}
 
-	private JButton helpButton()
-	{
-		final JButton button = HelpWanted.button(settings, testRunner.asDeveloper(), this::openHelp);
-		helpButtons.add(button);
-		return button;
-	}
-
-	/** Settings > Help improve this plugin, scrolled to the help list. */
-	private void openHelp()
-	{
-		settingsPanel.revealHelpList();
-		tabs.select("Settings");
-	}
-
-	/** Pins a page, with its help section under it, to the top of its tab instead of stretching it. */
-	private static JPanel top(JPanel page, JComponent help)
+	/** Pins a page to the top of its tab instead of stretching it. */
+	private static JPanel top(JPanel page)
 	{
 		final JPanel stack = new JPanel();
 		stack.setLayout(new BoxLayout(stack, BoxLayout.Y_AXIS));
 		stack.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		page.setAlignmentX(LEFT_ALIGNMENT);
 		stack.add(page);
-		if (help != null)
-		{
-			help.setAlignmentX(LEFT_ALIGNMENT);
-			stack.add(help);
-		}
 		final JPanel wrapper = new JPanel(new BorderLayout());
 		wrapper.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		wrapper.add(stack, BorderLayout.NORTH);

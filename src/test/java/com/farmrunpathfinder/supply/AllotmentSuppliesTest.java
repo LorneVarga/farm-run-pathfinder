@@ -10,7 +10,6 @@ import com.farmrunpathfinder.data.Crop;
 import com.farmrunpathfinder.data.Patch;
 import com.farmrunpathfinder.data.PatchState;
 import com.farmrunpathfinder.data.PatchType;
-import com.farmrunpathfinder.route.AtlasPlayers;
 import com.farmrunpathfinder.route.Route;
 import com.farmrunpathfinder.route.RoutePlanner;
 import com.farmrunpathfinder.route.RunSelection;
@@ -58,8 +57,7 @@ public class AllotmentSuppliesTest
 		boolean fullRun)
 	{
 		final RunSelection selection = select(config, predictions, fullRun);
-		final Route route = RoutePlanner.plan(selection.getPatches(), config, AccessSnapshot.UNKNOWN, holdings,
-			new PohSetup(), AtlasPlayers.with(AccessSnapshot.UNKNOWN, holdings), null);
+		final Route route = RoutePlanner.plan(selection.getPatches(), config, AccessSnapshot.UNKNOWN, holdings, new PohSetup());
 		return SupplyCalculator.calculate(config, AccessSnapshot.UNKNOWN, holdings, selection, route, predictions,
 			id -> "item " + id, id -> 0);
 	}

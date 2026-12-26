@@ -3,15 +3,13 @@
 Written 2026-10-17, planning only (nothing built). **Status:** Sprint 1a (allotments, flowers, hops) built 2026-10-17, waiting
 for elzerma's in-game checks; Entrana hops left out (question 6). **1b and 1c wait for the travel rework**
 (`travel-rework.md`, elzerma 2026-10-17): its atlas will already hold travel to every patch, so those sprints switch their
-patches on instead of researching travel per stop. They start after T4 and T5; the rework's T9 (help list, README,
-release notes) comes after 1c (elzerma, 2026-10-23). The plugin today runs herbs, trees and fruit trees as one
+patches on instead of researching travel per stop. The plugin today runs herbs, trees and fruit trees as one
 combined route with bank stops (live on the Plugin Hub at `62f3070`). SPEC section 2 "Later (not v1)" lists the
 rest; elzerma asked for them to be planned as three sprints:
 
 - **1a** allotments, flowers, hops (they share the herb patch areas, and flowers protect allotments);
 - **1b** bushes, cactus, mushroom, belladonna, seaweed;
-- **1c** special trees: hardwood, calquat, celastrus, redwood, spirit tree, crystal tree (added 2026-10-22, as
-  promised on GitHub #30).
+- **1c** special trees: hardwood, calquat, celastrus, redwood, spirit tree.
 
 Section 1 is what every sprint needs from the code. Sections 2-4 are the sprints. Section 5 is the open questions
 for elzerma; nothing starts until they are answered.
@@ -28,9 +26,7 @@ Every game fact below is from one of these (checked 2026-10-17). Short names are
   /Seeds), Special patches (/Patches, /Seeds; the cactus, mushroom, belladonna, seaweed, hardwood, calquat,
   celastrus and redwood pages all redirect there), Spirit Tree (Farming), Disease (Farming), Farming, Farming
   Guild, Scarecrow, Underwater, Mernia, Seed dibber, Sapling, and the seed, sapling and location pages named
-  where used. The crystal tree's lines (checked 2026-10-22) are from RuneLite's `FarmingWorld` (Prifddinas),
-  `PatchImplementation.CRYSTAL_TREE` and `Produce.CRYSTAL_TREE`, and the wiki's Crystal tree, Crystal acorn and
-  Crystal tree patch pages.
+  where used.
 
 The full research notes, with a source on every line, are kept outside the repo in the session notes
 (`crop-types-research.md`). **UNVERIFIED** below means no source settled it; those either become a guided test on
@@ -42,10 +38,8 @@ calquat (The Summer Shore), Anglers' Retreat hardwood (51 Sailing), the hops-pat
 and the hardwoods camphor, ironwood and rosewood. This plan includes them where RuneLite tracks them, since
 leaving them out would mean "locked" patches that a player can actually use.
 
-Out of scope for all three sprints (say so in the README): anima, Hespori, grapes, coral, compost
+Out of scope for all three sprints (say so in the README): anima, Hespori, crystal tree, grapes, coral, compost
 bins, the Keldagrim quest hops patch and the Anglers' Retreat flax patches (RuneLite doesn't track those).
-Coral stays with the types after 1c (elzerma, 2026-10-24); like the seaweed it needs a way down added to the atlas by
-hand (`tools/atlas/extra-boats.tsv`): fairy ring CJQ, east to the nurseries, with Troubled Tortugans and diving gear.
 
 ---
 
@@ -62,8 +56,8 @@ touches the ones it needs, and **1a does the shared changes once**.
 | "Seeds stack, saplings don't" decided by `type == HERB` | `SupplyCalculator` | `Crop.stackable` (true for seeds and spores, false for saplings). |
 | One payment item per crop | `Crop.paymentItemId/Quantity` | A list of `Payment(item, qty)`: the spirit tree takes 5 monkey nuts + 1 monkey bar + 1 ground tooth [Wiki: Spirit sapling]. |
 | Gardener per patch; protection = pay or compost | `Patch`, `Protection` | Allotment gardeners protect each allotment separately (two payments per set) [Wiki: Disease]. New `Protection.FLOWER` for allotments (1a). Some patch types have no gardener at all (flowers, mushroom, belladonna, Harmony Island allotment). |
-| Harvest = "pick herbs" or "pick fruit, clear tree" | `StepAdvisor`, `PatchGuide.expectedHarvest` | Per-type harvest behaviour: `HarvestKind` = PICK_ALL (allotment, hops, flower, herb, mushroom, belladonna, seaweed), PICK_REGROWS (bush, cactus, fruit tree, calquat), CHOP (tree, hardwood, celastrus, redwood, crystal tree), NONE (spirit tree: check health only). |
-| Clearing = axe or 200 coins | `SupplyCalculator`, `StepAdvisor` | Per-type clearing: spade (spirit tree, bushes, dead crops), axe or 200 coins (trees), **2,000 coins only** (redwood: the player can't clear it [Wiki: Redwood sapling]), nothing (crystal tree: chopping removes the tree and stump [Wiki: Crystal tree]). |
+| Harvest = "pick herbs" or "pick fruit, clear tree" | `StepAdvisor`, `PatchGuide.expectedHarvest` | Per-type harvest behaviour: `HarvestKind` = PICK_ALL (allotment, hops, flower, herb, mushroom, belladonna, seaweed), PICK_REGROWS (bush, cactus, fruit tree, calquat), CHOP (tree, hardwood, celastrus, redwood), NONE (spirit tree: check health only). |
+| Clearing = axe or 200 coins | `SupplyCalculator`, `StepAdvisor` | Per-type clearing: spade (spirit tree, bushes, dead crops), axe or 200 coins (trees), **2,000 coins only** (redwood: the player can't clear it [Wiki: Redwood sapling]). |
 | Message parsing "fruit tree / herb / tree patch" | `PatchGuide.patchNamed` | Word table per type ("allotment", "flower", "hops", "bush", "cactus", ...). Two allotments at one stop can't be told apart by the message: fall back to the patch being worked on (as today for "two of that type"). |
 | Planting tool: dibber for herbs, spade otherwise | `PatchGuide.plantingToolReminder` | `Crop.stackable` decides: seeds need a dibber (unless Barbarian planting), saplings a spade. |
 | Run-type toggles in one row | `RunPanel.runTypeToggles` (`GridLayout(1, n)`) | Breaks past 3-4 types. See "UI" below. |
@@ -228,15 +222,6 @@ flowers" box and one "Hops" box.
 
 ## 3. Sprint 1b: bushes, cactus, mushroom, belladonna, seaweed
 
-**Built (2026-10-24, 19350b6 and 1b5a201), checked in game and merged to master 2026-10-25 (12f576e).**
-Differences from the plan below: the Auburnvale belladonna is a stop of its own (`AUBURNVALE`, 84 tiles from the Nemus
-Retreat tree; RuneLite puts both in region 5427); the Fossil Island dive isn't in Shortest Path's data, so the atlas was
-rebuilt with it added by hand (`tools/atlas/extra-boats.tsv`); bushes and cacti are dug up with the spade to replant
-(the 200-coin clear stays for trees); fruit trees, bushes and cacti can be picked and left growing (Farm > Protection);
-the plan's BELLADONNA_STOP and SPORE_COUNTS tests went (the atlas settles the stop; the dive test asks about spores);
-the help list has SPECIALS_PATCH_POINTS, SEAWEED_DIVE and ETCETERIA_ACCESS. Defaults Claude picked, unconfirmed: bushes,
-cacti and seaweed paid for; no compost on bushes and cacti, ultracompost on mushrooms, belladonna and seaweed.
-
 ### Patches [RL FarmingWorld, Wiki: Bush patch/Patches, Special patches/Patches]
 
 | Type | Stop | Region (extra), varbit | Gardener | Access |
@@ -334,40 +319,21 @@ and mushroom show "Can't be protected" as a greyed line under Protection, said o
 
 ---
 
-## 4. Sprint 1c: special trees (hardwood, calquat, celastrus, redwood, spirit tree, crystal tree)
+## 4. Sprint 1c: special trees (hardwood, calquat, celastrus, redwood, spirit tree)
 
-**Built (2026-10-25, branch `claude/1c-plan-file-name-0cf248`), awaiting elzerma's hand checks.** elzerma's choices
-(picker): saplings are only listed, not grown; the newer patches are in (camphor, ironwood and rosewood, Anglers'
-Retreat, the Great Conch, Locus Oasis); one Special trees box on the Run tab; using planted spirit trees for travel is a
-task of its own, after 1c. Differences from the plan below: the atlas already had every 1c patch, so it was only
-rebuilt to mark them run and to move the redwood's point to its footprint's south edge (1229,3751; from its centre
-there was no tile to stand on); a walk between stops now keeps the boats on its way as steps (Rimmington's ship and
-the rowboat to Anglers' Retreat, the Fossil Island rowboat and dive from the hardwoods); spirit trees can be kept
-standing (Farm > Protection) and count towards the level's limit; the redwood always pays Alexandra 2,000 coins; the
-crystal tree is chopped with an axe and needs no payment. The celastrus' values 17 and 28 are read as the bare tree to
-clear, and calquat fruit as regrowing every 20 minutes (both UNVERIFIED). Help list: SPECIAL_TREE_PATCH_POINTS,
-HARDWOOD_CLEAR_FEE, CRYSTAL_TREE_STATES, GREAT_CONCH_ACCESS, SAILING_LEVEL (the plan's SPIRIT_TREE_CHECKED_TRAVEL waits
-for the travel task). Defaults Claude picked, unconfirmed: every special tree but the crystal tree paid for, no compost
-on them, ultracompost on the crystal tree; hardwoods, calquats and celastrus paid to clear (200 coins).
-
-### Patches [RL FarmingWorld, Wiki: Special patches/Patches, Spirit Tree (Farming)/Patches, Farming Guild, Crystal tree]
+### Patches [RL FarmingWorld, Wiki: Special patches/Patches, Spirit Tree (Farming)/Patches, Farming Guild]
 
 | Type | Stop | Region, varbit | Gardener | Access |
 |---|---|---|---|---|
 | Hardwood x3 | Fossil Island, Mushroom Forest (new) | 14651 (+8), east `_A`, middle `_B`, west `_C` | squirrels | Bone Voyage; bounds exceptions on two staircases [RL] |
 | Hardwood | Locus Oasis, Avium Savannah (new) | 6702 (6446), `_A` | Marcellus | The Ribbiting Tale of a Lily Pad Labour Dispute (not just Children of the Sun) [Wiki: Locus Oasis] |
-| Hardwood | Anglers' Retreat (new) | 9770, `_A` | Argo | 51 Sailing to moor; 50 Construction builds a rowboat to reach it from Corsair Cove, which MangoTheFlamingo recommends (#30) |
+| Hardwood | Anglers' Retreat (new) | 9770, `_A` | Argo | 51 Sailing to moor |
 | Calquat | Tai Bwo Wannai (new) | 11056, `_A` | Imiago | none |
 | Calquat | Kastori (existing) | 5423, `_A` | Tziuhtla | Children of the Sun |
-| Calquat | Great Conch, The Summer Shore (new) | 12581 (+13), `_C` | Guppa | part of Troubled Tortugans: the step where you give the bandage (MangoTheFlamingo, #30; **UNVERIFIED** in game here) |
+| Calquat | Great Conch, The Summer Shore (new) | 12581 (+13), `_C` | Guppa | part of Troubled Tortugans (**UNVERIFIED** which quest step) |
 | Celastrus | Farming Guild (existing) | 4922, `_L` | Taylor | 85 Farming |
 | Redwood | Farming Guild (existing) | 4922, `_I` | Alexandra | 85 to enter, 90 to plant |
 | Spirit tree | Port Sarim (new), Etceteria (1b), Brimhaven (existing), Hosidius (existing), Farming Guild (existing) | 12082 `_A` (y < 3272), 10300 `_B`, 11058 `_B`, 6967 `_F`, 4922 `_A` | five gardeners | Farming Guild 85; Etceteria as 1b |
-| Crystal tree | Prifddinas, north-east of the city (existing from 1a) | 13151 (+ 10 more, as the 1a patches), `_E` | **none** (RuneLite gives the patch no NPC; the Crystal tree page names none; Pennant, nearby, only trades crystal seeds for acorns [Wiki: Crystal acorn]) | Song of the Elves to enter Prifddinas (the patch's own pages list only 74 Farming) |
-
-The crystal tree is the only one of its kind, at the Prifddinas stop 1a already added (allotments `_A`/`_B`,
-flower `_C`, compost bin `_D`). RuneLite files it under its fruit tree tab; the plugin puts it in the Special
-trees family with the others here.
 
 ### Crops and saplings [RL Produce, Wiki: sapling pages]
 
@@ -382,11 +348,8 @@ trees family with the others here.
 | Celastrus | 85 | 800 min (13 h 20) | 8 potato cacti |
 | Redwood | 90 | 6,400 min (4 d 10 h 40) | 6 dragonfruit |
 | Spirit tree | 83 | 3,840 min (2 d 16 h) | 5 monkey nuts + 1 monkey bar + 1 ground tooth |
-| Crystal tree | 74 | 480 min (8 h: RuneLite 80 min x 6, the wiki's "6 x 80 mins") | none: can't get diseased [Wiki: Crystal acorn] |
 
-All are planted as **saplings** (one per patch, don't stack, spade to plant). The crystal sapling is grown from a
-crystal acorn (plant pot, trowel, water, 74 Farming) [Wiki: Crystal acorn]; as for the others, the plugin only
-lists the sapling (Q5). The plugin lists saplings it
+All are planted as **saplings** (one per patch, don't stack, spade to plant). The plugin lists saplings it
 needs; it doesn't guide growing them from seeds (plant pot, trowel, watering can) unless elzerma wants that
 (Q5).
 
@@ -397,28 +360,19 @@ plants up to the limit; the Farm tab shows "2 of 3 allowed" on the spirit tree g
 ### Compost, protection and clearing
 
 Payments above, one per patch, pay-with-notes as today. Clearing differs per tree: hardwood chopped (axe, logs)
-then stump dug or 200 coins (MangoTheFlamingo, #30: the hardwood gardeners charge the usual 200 coins; still to
-see in game here); celastrus
+then stump dug or 200 coins (**UNVERIFIED** that the 200-coin service applies to hardwood gardeners); celastrus
 checked then chopped for bark, doesn't regrow; redwood **only** cleared by paying Alexandra 2,000 coins; spirit
 trees dug up with a spade, can't be chopped; calquat picked (6 fruit, RuneLite has no regrowth timer though the
 wiki says 1 per 20 min: use "pick what's there" like fruit trees).
 
-**Crystal tree** [Wiki: Crystal tree, Crystal acorn; RL PatchImplementation]: no payment and no protection (it can't
-get diseased, so RuneLite's table has no diseased or dead values). Compost still matters, because the harvest
-depends on it, not on Farming level: crystal shards 16-20 with none, 20-24 compost, 24-28 supercompost, 28-32
-ultracompost. The plugin's compost choice for the crystal tree should default to the best compost the player
-uses elsewhere. Check health when grown (13,240 xp; planting gives 126), then Chop-down with an axe; magic
-secateurs and the Farming cape do nothing. Chopping gives the shards (and sometimes bird nests) and removes the
-tree and stump together, so the patch is empty at once: no clearing step, no regrowth.
-
 ### Tools
 
-Spade, secateurs (prune diseased), axe (hardwood, celastrus, redwood, if not paying to clear; always for the
-crystal tree, which has no one to pay), 2,000 coins for a redwood clear, magic secateurs not useful.
+Spade, secateurs (prune diseased), axe (hardwood, celastrus, redwood, if not paying to clear), 2,000 coins for a
+redwood clear, magic secateurs not useful.
 
 ### Timing and the combined route
 
-These cycles are 8 hours (crystal tree) to 4.5 days, so they are due rarely. The per-type due rule already skips them until
+These cycles are 13 hours to 4.5 days, so they are due rarely. The per-type due rule already skips them until
 ready, so they can join the main combined route when due (the default answer to Q2). A spirit tree run that is
 only "check health" is short; Fossil Island (three hardwoods + two seaweeds from 1b) is one long detour, worth
 taking only when several of its patches are due. The route search decides that by cost, not by special case.
@@ -426,12 +380,6 @@ taking only when several of its patches are due. The route search decides that b
 A grown spirit tree can't be used for travel until its health is checked [Wiki: Spirit sapling]: once checked,
 `AccessSnapshot` should count it as a spirit tree destination for the travel graph (the Etceteria, Port Sarim,
 Brimhaven, Hosidius and Farming Guild spirit trees), which can shorten later runs.
-
-The crystal tree needs no new travel: Prifddinas is already in the travel atlas and a 1a stop. The wiki's ways
-there are a teleport crystal, the Prifddinas house portal (Teleport to House or a redirected house tab) and the
-city's north-west spirit tree, the route the patch page suggests [Wiki: Crystal tree patch]. The atlas
-picks between them by cost, as for every stop. When the allotments,
-flower and crystal tree are due together they are one Prifddinas visit.
 
 ### Supply list and bank tab
 
@@ -441,8 +389,7 @@ need the Farming Guild's advanced tier: show it as a requirement, said once in P
 ### Guide steps
 
 "Check the teak's health", "Chop the teak (or pay the squirrel to clear it, 200 coins)", "Pay Alexandra to clear
-the redwood: 2,000 coins", "Dig up the spirit tree", "Plant the spirit sapling (2 of 3 allowed)", "Check the
-crystal tree's health", "Chop down the crystal tree (axe)", "Plant the crystal sapling".
+the redwood: 2,000 coins", "Dig up the spirit tree", "Plant the spirit sapling (2 of 3 allowed)".
 
 ### UI
 
@@ -452,38 +399,19 @@ Run tab: one "Special trees" box. Farm tab: one Patches group per tree type, a s
 ### Tests
 
 - Unit: spirit tree limit by level (83 → 1, 88 → 2, 99 → all); redwood clear always costs 2,000 coins and never
-  an axe; calquat counts as picked-then-done; sapling slots don't stack; the crystal tree has no payment, no
-  clearing step and needs an axe; its decoder reads 0-3 weeds, 8-13 growing, 14 check-health, 15 chop-down
-  [RL PatchImplementation.CRYSTAL_TREE] and anything else as UNKNOWN.
+  an axe; calquat counts as picked-then-done; sapling slots don't stack.
 - Scenario: herbs + one ready spirit tree → the spirit tree joins the herb route with no extra bank stop; three
-  Fossil Island hardwoods due → one Fossil Island visit, not three; Prifddinas allotments + a ready crystal tree
-  → one Prifddinas visit, axe on the supply list.
+  Fossil Island hardwoods due → one Fossil Island visit, not three.
 
 ### UNVERIFIED (help-list guided tests)
 
-MangoTheFlamingo, who built and tested the Tree Run Planner plugin ([TreeRuns](https://github.com/MangoTheFlamingo/TreeRuns),
-BSD-2) for a month, answered items 1, 2, 4, 5 and 7 in #30 (2026-10-23). Their answers are what to build to, but
-they're reports, not readings from this plugin, so each test stays until it passes here. TreeRuns'
-`data/Patch.java` holds their patch data (points, varbits) for every special tree: anything copied from it needs
-TreeRuns' licence notice in `THIRD_PARTY_NOTICES`.
-
-1. **GREAT_CONCH_ACCESS** (Account > Unlocks): the quest step that opens the calquat patch. Reported: the
-   Troubled Tortugans step where you give the bandage; find the varbit value for that step.
-2. **HARDWOOD_CLEAR_FEE** (Farm tab): ask a squirrel to clear a teak stump; capture the price. Reported: 200 coins,
-   as for other trees.
+1. **GREAT_CONCH_ACCESS** (Account > Unlocks): the quest step that opens the calquat patch.
+2. **HARDWOOD_CLEAR_FEE** (Farm tab): ask a squirrel to clear a teak stump; capture the price.
 3. **SPIRIT_TREE_CHECKED_TRAVEL** (Travel tab): after checking a grown spirit tree's health, travel from it;
    capture that the plugin then offers it as a destination.
 4. Anglers' Retreat: `Skill.SAILING` exists in RuneLite's API (Sailing launched) but the plugin has never read
-   it; **UNVERIFIED** that the level reads correctly. Guided test with `cannotTest` for players under 51. Reported:
-   51 is the requirement; a rowboat (50 Construction) from Corsair Cove is the recommended way in.
-5. Patch points for each new patch: compare with TreeRuns' `data/Patch.java` (reported as holding them all).
-6. **CRYSTAL_TREE_STATES** (Farm tab): `FARMING_TRANSMIT_E` in region 13151 and its values (8-13 growing, 14
-   check-health, 15 chop-down) are RuneLite's and have never been read by this plugin; capture the value after
-   planting, at check-health and after chopping (when the patch should read as weeds or empty, not
-   UNKNOWN; **UNVERIFIED** that it goes back to 0-3). Also capture the shard count against the compost used.
-   `cannotTest` without 74 Farming, Song of the Elves or a crystal sapling.
-7. Crystal tree patch point: the wiki says only "north-east Prifddinas"; take it from TreeRuns' `data/Patch.java`
-   or Farming-Helper if either has it, else from the game log, as in October.
+   it; **UNVERIFIED** that the level reads correctly. Guided test with `cannotTest` for players under 51.
+5. Patch points for each new patch.
 
 ### Risks and size
 
@@ -514,22 +442,6 @@ Questions 1-4 are asked first; 5-7 can wait until their sprint starts.
 
 **Answered by elzerma (2026-10-17):**
 1. Allotment protection: **the player picks per set** (Flower / Pay gardener / Compost only), starting on Flower.
-2. Special trees **join the main combined run** when due, with their own tick box. The crystal tree (added
-   2026-10-22) follows the same answer: it is in the Special trees family and joins the run at the Prifddinas
-   stop when due.
+2. Special trees **join the main combined run** when due, with their own tick box.
 3. Sprint order **1a → 1b → 1c**.
 4. New run types are **off** for new players.
-
-**Answered by elzerma at the start of 1b (picker, 2026-10-24):**
-- Grown bushes and cacti: **a setting per type**, "replant each run" (check health, clear, plant a new seed) or "pick
-  and leave it" (pick what's grown, replant only when it dies or the crop changes); **fruit trees get the same
-  setting**.
-- The Run tab groups 1b as **Bushes** and **Specials** (cactus, mushroom, belladonna, seaweed); which specials run is
-  set on the Farm tab.
-- Question 7 for 1b: **yes**, the newer patches RuneLite tracks are included (the Auburnvale belladonna).
-
-**From RuneLite's source (master, read 2026-10-24):** the Auburnvale belladonna is in the same region (5427, with 5428
-and 5684) as the Nemus Retreat tree patch, varbit FARMING_TRANSMIT_B, so it joins the Nemus Retreat stop. Bush and
-cactus "check health" is a growing value at the last stage (bush 250-255, cactus 31, potato cactus 58), not a
-harvestable one. The Ardougne bush (region 10290) and the Canifis mushroom (13622, "Morytania") are regions apart from
-the Ardougne farm and Port Phasmatys. The Farming Guild's cactus is FARMING_TRANSMIT_F (7904).

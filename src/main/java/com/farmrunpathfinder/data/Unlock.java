@@ -17,6 +17,8 @@ public enum Unlock
 	SPIRIT_TREE_FARMING_GUILD("Spirit tree planted at the Farming Guild (85 Farming)"),
 	// Confirmed in game: 1 once the landing site is built
 	QUETZAL_KASTORI("Kastori quetzal landing site built", VarbitID.QUETZAL_KASTORI, true),
+	// Read as Kastori's is, but not checked in game: it keeps its tick box
+	QUETZAL_COLOSSAL_WYRM("Colossal Wyrm Remains quetzal landing site built", VarbitID.QUETZAL_COLOSSALWYRM),
 	// 1 once the statue is activated: the game's pendant_of_ates_teleport_unlocked script checks "= 1"
 	ATES_STATUE_NEMUS_RETREAT("Statue of Ates activated at Nemus Retreat", VarbitID.PENDANT_OF_ATES_AUBURN_FOUND, true),
 	ATES_STATUE_NORTH_KASTORI("Statue of Ates activated north of Kastori", VarbitID.PENDANT_OF_ATES_TLATI_FOUND, true),

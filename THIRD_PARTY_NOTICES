@@ -1,4 +1,4 @@
-Third-party notices for Farm Run Autopilot
+Third-party notices for Farm Run Pathfinder
 ==========================================
 
 This file lists third-party material included in this project and the licence
@@ -8,33 +8,20 @@ notices that come with it.
 RuneLite
 --------
 Source: https://github.com/runelite/runelite
-Used in: src/main/java/com/farmrunautopilot/data/Patch.java,
-         src/main/java/com/farmrunautopilot/data/Crop.java,
-         src/main/java/com/farmrunautopilot/data/PatchStateDecoder.java,
-         src/main/java/com/farmrunautopilot/data/CompostBin.java,
-         src/main/java/com/farmrunautopilot/data/BinState.java,
-         src/main/java/com/farmrunautopilot/tracking/FarmingTick.java,
-         src/main/java/com/farmrunautopilot/tracking/PatchPredictor.java,
-         src/main/java/com/farmrunautopilot/run/PatchGuide.java,
-         src/main/java/com/farmrunautopilot/supply/BottomlessBucketTracker.java,
-         src/main/java/com/farmrunautopilot/data/FarmingContract.java,
-         src/main/java/com/farmrunautopilot/tracking/ContractTracker.java
+Used in: src/main/java/com/farmrunpathfinder/data/Patch.java,
+         src/main/java/com/farmrunpathfinder/data/Crop.java,
+         src/main/java/com/farmrunpathfinder/data/PatchStateDecoder.java,
+         src/main/java/com/farmrunpathfinder/run/RunSession.java
 
-Patch and compost bin region IDs, extra region IDs, varbit assignments, gardener
-NPCs and the Catherby / Falador bounds rules were copied from
-runelite-client/.../timetracking/farming/FarmingWorld.java, for every patch type
-the plugin runs. Patch-state and compost bin value ranges were copied from
-PatchImplementation.java, and crop growth tick rates, stage counts and farming
-contract values from Produce.java. The farming tick timing and growth prediction
-follow FarmingTracker.java, reading the Farming Guild contract follows
-FarmingContractManager.java, and the compost chat message patterns in PatchGuide
-and BottomlessBucketTracker follow CompostTracker.java.
+Patch region IDs, extra region IDs, varbit assignments, gardener NPCs and the
+Catherby / Falador bounds rules were copied from
+runelite-client/.../timetracking/farming/FarmingWorld.java. Patch-state value
+ranges were copied from PatchImplementation.java, and crop growth tick rates and
+stage counts from Produce.java. The compost chat message patterns in
+RunSession follow CompostTracker.java.
 
 Copyright (c) 2018, NotFoxtrot <https://github.com/NotFoxtrot>
 Copyright (c) 2018, 2019 Abex
-Copyright (c) 2019, Koekkruimels <https://github.com/koekkruimels>
-Copyright (c) 2020, melky <https://github.com/melkypie>
-Copyright (c) 2022 LlemonDuck
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -61,8 +48,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Quest Helper
 ------------
 Source: https://github.com/Zoinkwiz/quest-helper
-Used in: src/main/java/com/farmrunautopilot/bank/FarmBankTab.java,
-         src/main/java/com/farmrunautopilot/bank/FarmBankTabButton.java
+Used in: src/main/java/com/farmrunpathfinder/bank/FarmBankTab.java,
+         src/main/java/com/farmrunpathfinder/bank/FarmBankTabButton.java
 
 The generated bank tab is adapted from Quest Helper's QuestBankTab and
 QuestBankTabInterface (bank title button, "searching" state hooks, widget
@@ -94,13 +81,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Farming-Helper
 --------------
 Source: https://github.com/Speaax/Farming-Helper
-Used in: src/main/java/com/farmrunautopilot/data/PatchPoints.java
+Used in: src/main/java/com/farmrunpathfinder/data/PatchPoints.java
 
-The tree, fruit tree and herb patch coordinates were taken from Farming-Helper's
-location data classes; all but Weiss's and Harmony Island's were later moved to
-the patch objects' positions logged in game. The other patch types' points are
-not from Farming-Helper: they're set centres from the OSRS Wiki's maps, and patch
-object tiles from mejrs' OSRS cache dump (game data, tools/atlas/patches.tsv).
+Patch map coordinates (one WorldPoint per patch) were taken from
+Farming-Helper's location data classes.
 
 Copyright (c) 2025, JThomasDevs
 All rights reserved.
@@ -127,27 +111,18 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Shortest Path
 -------------
-Source: https://github.com/Skretzo/shortest-path
-Commits: 37abff3a3345185fc11fccecae04d8170de25a11 (1.21.3): the travel atlas, built 2026-10-25, and
-         walk-grid.bin, rebuilt 2026-11-01 with every stop but the underwater one;
-         7e81a40d0312e767fd7833637e57caae80a80253: where the plugin's own ways land (AtlasLinks) and the
-         one bank the atlas can't reach (AtlasBanks)
-Used in: src/main/resources/com/farmrunautopilot/atlas/ and data/travel/atlas/ (which reads it),
-         walk-grid.bin and data/travel/WalkGrid.java, data/poh/HousePortal.java, run/FairyRingLog.java,
-         and the travel data that names this notice
+Source: https://github.com/Skretzo/shortest-path (commit 7e81a40d0312e767fd7833637e57caae80a80253)
+Used in: src/main/java/com/farmrunpathfinder/data/travel/TravelTimes.java and the travel data tables that name
+         this notice
 
-Facts: teleport landing tiles, bank locations, transports and hops with their ticks, menu text and object and NPC
-ids, the levels, quests, items and game values each needs, where Teleport to House lands for each house location,
-and walking distances, worked out with its own pathfinder and collision map by tools outside the plugin (tools/walk,
-tools/atlas). One routine follows its code: FairyRingLog finds the leg's code in the fairy ring travel log and
-scrolls to it as ShortestPathPlugin.scrollFairyRingPanel does. Nothing from Shortest Path is downloaded or loaded at
-runtime. Its licence names no copyright holder, so it is credited to Skretzo and the Shortest Path contributors.
+Facts only, no code: teleport landing tiles, bank locations, hot air balloon routes and their unlock values,
+and walking distances measured on its collision map (collision-map.zip) with a one-off tool outside the
+plugin. Nothing from Shortest Path is downloaded or loaded at runtime. Its licence names no copyright holder,
+so it is credited to Skretzo and the Shortest Path contributors.
 
-tools/atlas (dev only, not part of the plugin) compiles Shortest Path's own code, unchanged, from a local clone to
-run its pathfinder with pretend accounts. That code is not in this repository, and the plugin ships none of it.
-Its answers are shipped as data in src/main/resources/com/farmrunautopilot/atlas/ (places, ways, teleports, hops,
-transports and requirements: tiles, ticks, menu text, object and NPC ids, and the requirement values from Shortest
-Path's transport files).
+tools/atlas (dev only, not part of the plugin) compiles Shortest Path's own code, unchanged, from a local clone
+(commit 37abff3a3345185fc11fccecae04d8170de25a11) to run its pathfinder with pretend accounts. That code is not in
+this repository, and the plugin ships none of it.
 
 Copyright (c) Skretzo and Shortest Path contributors
 All rights reserved.

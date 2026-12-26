@@ -2,6 +2,7 @@ package com.farmrunpathfinder.run;
 
 import com.farmrunpathfinder.data.Patch;
 import com.farmrunpathfinder.data.travel.JourneyStep;
+import com.farmrunpathfinder.data.travel.TravelMethod;
 import com.farmrunpathfinder.route.Departure;
 import com.farmrunpathfinder.route.RouteStop;
 import com.farmrunpathfinder.tracking.PatchTracker;
@@ -12,6 +13,7 @@ import java.util.Set;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
+import net.runelite.api.Skill;
 import net.runelite.api.NPC;
 import net.runelite.api.Player;
 import net.runelite.api.coords.WorldPoint;
@@ -32,10 +34,6 @@ class Navigator
 	private static final int LANDED_NEAR_TILES = 150;
 	/** A journey step's walk is done this close to where it goes. */
 	private static final int JOURNEY_NEAR_TILES = 4;
-	/** A ride on the way starting this close to the player is still to take, though the patch is in range. */
-	private static final int RIDE_AHEAD_TILES = 25;
-	/** A ride's NPC this close to where the atlas has the ride start is the one to walk to; another of that name isn't. */
-	private static final int NPC_AT_TILES = 25;
 	/** A teleport landing this close to a journey's first step counts as having arrived in the area. */
 	private static final int FIRST_STEP_LANDING_TILES = 60;
 	/** The quetzal that flies between Varlamore landing pads, matched by name. */
@@ -44,7 +42,6 @@ class Navigator
 	private final Client client;
 	private final PatchTracker patchTracker;
 	private final SceneTracker scene;
-	private final ShortestPathBridge shortestPath;
 
 	private boolean arrived;
 	/** When the player reached the current stop (epoch seconds); patches must be seen after this to count. */
@@ -57,12 +54,11 @@ class Navigator
 	private WorldPoint lastPosition;
 
 	@Inject
-	Navigator(Client client, PatchTracker patchTracker, SceneTracker scene, ShortestPathBridge shortestPath)
+	Navigator(Client client, PatchTracker patchTracker, SceneTracker scene)
 	{
 		this.client = client;
 		this.patchTracker = patchTracker;
 		this.scene = scene;
-		this.shortestPath = shortestPath;
 	}
 
 	/** A new run: nothing travelled yet. */
@@ -151,10 +147,10 @@ class Navigator
 		journeyStep = Math.max(0, step - 1);
 	}
 
-	/** How many journey steps follow the way there (a boat, Elkoy, a hop after a teleport...); none for a walk. */
+	/** How many journey steps follow the way there (a boat, Elkoy...); none for a walk. */
 	static int journeySteps(RouteStop stop)
 	{
-		return stop.rides().size();
+		return stop.getMethod() == null || stop.getDeparture() == Departure.WALK ? 0 : stop.getMethod().getRides().size();
 	}
 
 	/**
@@ -169,13 +165,11 @@ class Navigator
 		final WorldPoint position = player != null ? player.getWorldLocation() : null;
 		final WorldPoint previous = lastPosition;
 		lastPosition = position;
-		// No object outlined unless the step in hand is taken on one (set again below while travelling)
-		scene.findRideObject(null);
 		if (arrived)
 		{
 			return null;
 		}
-		if (inRange(here) && !rideStillAhead(stop, position))
+		if (inRange(here))
 		{
 			// Teleported straight into range still counts as teleported, so the way there shows as done; walking in,
 			// or being there already, doesn't
@@ -191,14 +185,8 @@ class Navigator
 		// line (elzerma: it took two Mark done presses)
 		if (stop.getDeparture() == Departure.WALK)
 		{
-			if (stop.rides().isEmpty())
-			{
-				markArrived(nowMillis);
-				return null;
-			}
-			// A walk with a boat on the way (Rimmington's ship to Corsair Cove, sprint 1c): no teleport, straight to its
-			// journey
-			teleported = true;
+			markArrived(nowMillis);
+			return null;
 		}
 		if (!teleported && (jumpedTowards(previous, position, here.get(0)) || jumpedToFirstStep(stop, previous, position)))
 		{
@@ -209,28 +197,26 @@ class Navigator
 			journeyStep++;
 		}
 		final JourneyStep step = journeyStep(stop);
-		// A step taken on an object (a portal, a lever, a ladder) has it outlined once it's near (sprint T5)
-		scene.findRideObject(teleported ? step : null);
 		return !teleported ? stop.describeWay() + " to " + stop.getLocation().getDisplayName()
-			: step != null ? step.getText()
-			: walkTo(stop, here.get(0), "Walk", null);
+			: step != null ? step.textFor(client.getBoostedSkillLevel(Skill.AGILITY))
+			: withDirections(stop, walkInstruction(here.get(0)));
 	}
 
 	/**
-	 * The stop's walking directions (shortcuts, ladders, stairs) from the travel atlas, e.g. "Climb Rocks, then
-	 * Climb-up Ladder" (the atlas only takes shortcuts the player's levels allow); null if none or it's a walk from the
-	 * last stop.
+	 * The stop's walking directions (rocks, gates, stairs) for the player's Agility level, e.g. "Climb the Rocks
+	 * beside the entrance up to the roof (73 Agility)"; null if none or it's a walk from the last stop.
 	 */
 	String directions(RouteStop stop)
 	{
-		if (stop.directions().isEmpty())
+		if (stop.getMethod() == null || stop.getDeparture() == Departure.WALK || stop.getMethod().getDirections().isEmpty())
 		{
 			return null;
 		}
+		final int agility = client.getBoostedSkillLevel(Skill.AGILITY);
 		final List<String> parts = new ArrayList<>();
-		for (JourneyStep step : stop.directions())
+		for (JourneyStep step : stop.getMethod().getDirections())
 		{
-			parts.add(step.getText());
+			parts.add(step.textFor(agility));
 		}
 		return String.join(", then ", parts);
 	}
@@ -244,24 +230,6 @@ class Navigator
 	}
 
 	/**
-	 * The walk to a patch, e.g. "Walk to the Troll Stronghold herb patch" or "Run to the ... patch, then rake it". With
-	 * Shortest Path drawing our line it shows the way, so it's "Follow the line to the ... patch" and the stop's written
-	 * directions go (elzerma, 2026-10-18); without it, the directions (rocks, gates, stairs) come first.
-	 *
-	 * @param verb "Walk" or "Run"
-	 * @param then what to do there, or null
-	 */
-	String walkTo(RouteStop stop, Patch patch, String verb, String then)
-	{
-		final String after = then == null ? "" : ", then " + Character.toLowerCase(then.charAt(0)) + then.substring(1);
-		if (shortestPath.linesShown())
-		{
-			return "Follow the line to the " + patch.getDisplayName() + " patch" + after;
-		}
-		return withDirections(stop, verb + " to the " + patch.getDisplayName() + " patch" + after);
-	}
-
-	/**
 	 * Where the travel says to walk, for Shortest Path: back to Renu's landing pad, to the boat or NPC of a
 	 * journey step, or to the stop's nearest patch after landing. Null while teleporting or riding.
 	 */
@@ -269,9 +237,9 @@ class Navigator
 	{
 		if (!teleported)
 		{
-			// A Renu leg starts with the walk back to the landing pad; a way from the atlas may start at a hop or a tree
+			// A Renu leg starts with the walk back to the landing pad
 			final NPC renu = renuFirst(stop) ? scene.transferNpc(RENU) : null;
-			return renu != null ? renu.getWorldLocation() : stop.getAtlas() != null ? stop.getAtlas().getStart() : null;
+			return renu != null ? renu.getWorldLocation() : null;
 		}
 		final JourneyStep step = journeyStep(stop);
 		final WorldPoint stepAt = step != null ? journeyTarget(step) : null;
@@ -352,21 +320,10 @@ class Navigator
 		return false;
 	}
 
-	/**
-	 * Further than a patch's reach from its nearest tile, not its middle: at the end of one of Catherby's long allotments
-	 * the step still said "Follow the line to the ... patch, then plant" (elzerma's run of 2026-11-01).
-	 */
 	boolean farFrom(Patch patch)
 	{
 		final Player player = client.getLocalPlayer();
-		final WorldPoint tile = player != null ? scene.nearestTileOf(patch, player.getWorldLocation()) : null;
-		return farFrom(tile != null ? tile : scene.locationOf(patch));
-	}
-
-	/** Further than a patch's reach from this point, e.g. the tool leprechaun or a compost bin. */
-	boolean farFrom(WorldPoint point)
-	{
-		final Player player = client.getLocalPlayer();
+		final WorldPoint point = scene.locationOf(patch);
 		return player != null && point != null && player.getWorldLocation().distanceTo(point) > NEAR_PATCH_TILES;
 	}
 
@@ -378,7 +335,9 @@ class Navigator
 	private boolean jumpedTowards(WorldPoint from, WorldPoint to, Patch patch)
 	{
 		final WorldPoint target = scene.locationOf(patch);
-		return jumped(from, to) && target != null && target.getPlane() == to.getPlane()
+		// Landing upstairs (the digsite pendant, in the House on the Hill) counts too, but climbing stairs doesn't
+		return jumped(from, to) && target != null
+			&& (target.getPlane() == to.getPlane() || from.distanceTo2D(to) > JUMP_TILES)
 			&& target.distanceTo2D(to) <= LANDED_NEAR_TILES;
 	}
 
@@ -395,62 +354,25 @@ class Navigator
 	}
 
 	/** The journey step to do now, after the teleport and before the walk to the patch, or null. */
-	/**
-	 * A ride on the way not taken yet starts close to the player, so the patch being in range doesn't mean they're there:
-	 * in Tree Gnome Village's hedge maze the fruit tree is in range, yet Elkoy leads the way out (elzerma, 2026-10-24,
-	 * armed in the maze: "Follow the line" was shown instead of Follow Elkoy). That ride becomes the step in hand.
-	 */
-	private boolean rideStillAhead(RouteStop stop, WorldPoint position)
-	{
-		if (position == null)
-		{
-			return false;
-		}
-		final List<JourneyStep> rides = stop.rides();
-		for (int i = teleported ? journeyStep : 0; i < rides.size(); i++)
-		{
-			final WorldPoint at = rides.get(i).getAt();
-			if (rides.get(i).getKind() == JourneyStep.Kind.RIDE && at != null && at.getPlane() == position.getPlane()
-				&& at.distanceTo2D(position) <= RIDE_AHEAD_TILES)
-			{
-				teleported = true;
-				journeyStep = i;
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/** The journey step in hand while travelling (a boat, an NPC, a portal), or null. */
-	JourneyStep currentRide(RouteStop stop)
-	{
-		return journeyStep(stop);
-	}
-
 	private JourneyStep journeyStep(RouteStop stop)
 	{
-		final List<JourneyStep> rides = stop.rides();
-		return teleported && !arrived && journeyStep < rides.size() ? rides.get(journeyStep) : null;
+		final TravelMethod method = stop.getMethod();
+		return teleported && !arrived && method != null && journeyStep < method.getRides().size()
+			? method.getRides().get(journeyStep) : null;
 	}
 
 	/**
 	 * A teleport that landed by the journey's first step rather than near the patch, e.g. the Mining Guild,
-	 * which is underground with coordinates far from Falador Park; or, for a way from the travel atlas, where its
-	 * teleport, hop or house exit lands (the Ectophial, far from Harmony Island).
+	 * which is underground with coordinates far from Falador Park.
 	 */
 	private boolean jumpedToFirstStep(RouteStop stop, WorldPoint from, WorldPoint to)
 	{
-		if (!jumped(from, to))
+		final TravelMethod method = stop.getMethod();
+		if (method == null || method.getRides().isEmpty() || !jumped(from, to))
 		{
 			return false;
 		}
-		final WorldPoint landing = stop.getAtlas() != null ? stop.getAtlas().getLanding() : null;
-		if (landing != null && landing.getPlane() == to.getPlane() && landing.distanceTo2D(to) <= FIRST_STEP_LANDING_TILES)
-		{
-			return true;
-		}
-		final List<JourneyStep> rides = stop.rides();
-		final WorldPoint at = rides.isEmpty() ? null : rides.get(0).getAt();
+		final WorldPoint at = method.getRides().get(0).getAt();
 		return at != null && at.getPlane() == to.getPlane() && at.distanceTo2D(to) <= FIRST_STEP_LANDING_TILES;
 	}
 
@@ -463,9 +385,7 @@ class Navigator
 		}
 		if (step.getKind() == JourneyStep.Kind.RIDE)
 		{
-			// Carried somewhere, not just up a plane: crossing a ship's gangplank onto its deck counted as the trip and put
-			// the guide a step ahead (elzerma, 2026-10-26: Cabin Boy Colin)
-			return from != null && from.distanceTo2D(to) > JUMP_TILES;
+			return jumped(from, to);
 		}
 		final WorldPoint target = journeyTarget(step);
 		return target != null && target.getPlane() == to.getPlane() && target.distanceTo2D(to) <= JOURNEY_NEAR_TILES;
@@ -475,11 +395,12 @@ class Navigator
 	private WorldPoint journeyTarget(JourneyStep step)
 	{
 		final NPC npc = step.getNpc() != null ? scene.transferNpc(step.getNpc()) : null;
-		final WorldPoint at = step.getAt();
-		// Only the NPC where the ride starts: the Sailor back to Rellekka stands on Miscellania's jetty, and the line went
-		// to him after landing (elzerma, 2026-10-25)
-		final boolean there = npc != null && (at == null || at.getPlane() == npc.getWorldLocation().getPlane()
-			&& at.distanceTo2D(npc.getWorldLocation()) <= NPC_AT_TILES);
-		return there ? npc.getWorldLocation() : at;
+		return npc != null ? npc.getWorldLocation() : step.getAt();
+	}
+
+	/** After teleporting: the way on from the landing spot, e.g. "Walk to the Troll Stronghold herb patch". */
+	private static String walkInstruction(Patch patch)
+	{
+		return "Walk to the " + patch.getDisplayName() + " patch";
 	}
 }

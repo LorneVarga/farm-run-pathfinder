@@ -11,10 +11,7 @@ reducing expected amounts of bank trips)" (section 4, last part); **this comes f
 it, planned for the day the plugin handles **all** crop types (section 3, step 2); "Share your run times" is removed;
 Auto uses every way except Wilderness and cooldown teleports by default; times are compared per patch type, with a
 split at each stop (section 5); a bank stop's time is balanced against the fastest ways (section 4). Only whether the
-"Fewest items" style goes is left, for the start of T4. 2026-10-18: the Travel tab's per-location list of the plugin's
-own methods goes; every run is planned from every way the atlas knows, from the bank the player gears up at, and
-optimised (section 6, T4, T7). 2026-10-20: the list goes entirely, not as a read-only list, and with no override left
-in an advanced section; the way to steer travel is T7's "don't use this way", built the same day (section 6).
+"Fewest items" style goes is left, for the start of T4.
 
 ## 0. In short
 
@@ -164,17 +161,6 @@ main sources unchanged from a pinned local clone (next to the repo, as `tools/wa
     lists every leg where Shortest Path is quicker. That list is the evidence elzerma asked for.
 11. **Refresh** at each plugin release: rebuild, read the report, commit data and report together.
 
-**As built in T1 (2026-10-18), where it differs from the steps above:** the transport networks (fairy rings, spirit
-trees, quetzals, gnome gliders, charter ships, magic carpets, mushtrees, canoes, minecarts, balloons, obelisks) are
-**hops the plugin adds itself**, like teleports: ways walk, use doors, stairs, shortcuts and single boats, and go to a
-network's **hubs** (a ring, a tree, a pad) as places; `hops.tsv` lists every hop from a hub to where it lands. With the
-networks inside the ways, nearly every landing was "near" nearly every patch (62,378 pairs; hours to build). Patches of
-one type at one stop within 8 tiles share a place, landings within 2 tiles are one, and starts are asked about only
-within 300 of Shortest Path's units (150 for banks and hubs). The files are `places.tsv`, `ways.tsv`, `teleports.tsv`,
-`hops.tsv`, `transports.tsv` and `requirements.tsv` in `src/main/resources/com/farmrunautopilot/atlas/`
-(`tools/atlas/README.md`). `walk-grid.bin` is left as it is until the plugin's stops change. Mockito wasn't needed: the
-pretend client and settings are plain Java proxies.
-
 **Licence and credit:** Shortest Path's code runs only on a developer's machine; the plugin ships derived facts, as
 the notice already says for Sprint 8's walks. Update `THIRD_PARTY_NOTICES` (commit, which files, what's derived) and
 the README credit. The harness is ours; the way it fakes a client follows their tests, credited in its README.
@@ -189,11 +175,10 @@ the README credit. The harness is ours; the way it fakes a client follows their 
   `AccessSnapshot` and `Holdings` (varbits read on the client thread, as now). Their `UNLOCK_*` tokens map to our
   `Unlock` entries. Varbits we haven't confirmed get guided tests (section 8).
 - **Legs:** from where the player is (the last patch done, a bank, or their tile via the walk grid) to the next stop's
-  first patch, the cheapest of: the atlas way from here; each usable teleport plus the way from its landing; a hop
-  (fairy ring, spirit tree, quetzal pad, balloon...) reached on foot or after a teleport, plus the way from where it
-  lands, so those stop being special cases; the house (`PohSetup`: teleport in, then each portal, nexus, jewellery box,
-  fairy ring or spirit tree exit, plus the spirit tree into the house from issue #16) plus the way from that exit's
-  landing. (`data/travel/atlas/AtlasLegs` does all but the house since T2.)
+  first patch, the cheapest of: the atlas answer from here (walks, plus any boat, spirit tree, fairy ring, quetzal pad
+  or balloon nearby, so those stop being special cases); each usable teleport plus the answer from its landing; the
+  house (`PohSetup`: teleport in, then each portal, nexus, jewellery box, fairy ring or spirit tree exit, plus the
+  spirit tree into the house from issue #16) plus the answer from that exit's landing.
 - **Fairy ring ways** (`FairyRingAccess`: Ardougne cloak to the monastery ring, slayer ring, quest cape) become ordinary
   teleports whose atlas answer walks to the ring and hops. Most `Departure` values go; the house ones stay.
 - **Inside a stop:** patch order and patch-to-patch walks from the atlas; the bank walk from the actual last patch.
@@ -202,8 +187,6 @@ the README credit. The harness is ours; the way it fakes a client follows their 
 - **Choosing stays as it is** (seconds plus the travel style's tie-breaks and charge costs), minus learned times.
 - **Deleted:** `TILES`, `EXTRA_SECONDS`, `WALKS`, `SPIRIT_TREE_WALK`, `RENU_PAD_WALK`, `BALLOON_WALK`, `BANK_TILES`,
   `BANK_POINTS` and most hand `JourneyStep`s; `LearnedTimes.adjust` in `RoutePlanner.quickest` and the outlier rules.
-  Done on 2026-10-20 (T3's last step), but for the hand `JourneyStep`s, which go when T5 writes journeys from the
-  atlas, and one bank the atlas can't reach (`AtlasBanks`).
 
 ### Choosing ways with the inventory in mind (our own algorithm)
 
@@ -278,92 +261,31 @@ orange accent, explanations on hover, one line where possible).
 ```
 Travel
   Ways to travel
-    [x] > Spells                       38 usable
-    [x] > Teleport items               61 usable
-    [x] > Tablets and scrolls           9 usable
-    [x]   House              set in Account > My house
-    [x] > Fairy rings                  52 usable
-    [x] > Spirit trees                  8 usable
-    [x] > Quetzals                     14 usable
-    [x] > Boats and ships              30 usable
-    [x] > Gliders, balloons, carts     20 usable
-    [ ] > Home and minigame teleports   5 usable
-    [x]   Agility shortcuts        by your level
+    [x] Spells                          9 usable   >
+    [x] Teleport items                 14 usable   >
+    [x] Tablets                         6 usable   >
+    [x] House                    set in Account > My house
+    [x] Fairy rings                    11 usable   >
+    [x] Spirit trees                    5 usable   >
+    [x] Quetzals                        4 usable   >
+    [x] Boats and ships                 7 usable   >   (some cost coins)
+    [x] Gliders, balloons, carts        3 usable   >
+    [ ] Minigame teleports (cooldown)   2 usable   >
+    [x] Agility shortcuts           by your level  >
     [x] Avoid the Wilderness
-    [ ] Switch spellbook to cast
     Travel style                        Fastest  v
-    [x] Walk when it's nearly as quick as teleporting
+  Locations
+    Hosidius        Book of the Dead, 34 s     >
+      (hover: every step; open: other ways with their times and what they need,
+       e.g. "Skills necklace, 41 s"; "Xeric's talisman, needs the talisman"; pick one to override)
 ```
 
-- The counts above are examples, not measured.
-- **Agreed with elzerma (2026-10-20, picker):** these eleven families. Home and minigame teleports are off by default
-  (the rule of 2026-10-17); turned on, the route uses at most one of each per run, once its cooldown is over (the game
-  keeps the minute each was last used: varplayers 888 and 892, as RuneLite's timers read them). House is Teleport to
-  House by spell, tablet or cape, then the house's portals, jewellery box, fairy ring and spirit tree, set in Account >
-  My house, with no list. The quetzal whistle is a teleport item; Quetzals is Renu. Boats and ships are charter ships
-  and canoes (listed), and the boats and ships on the way, which go with the family. Agility shortcuts have no list,
-  as Shortest Path names them only "Climb Rocks" and the like. "Keep the last charge of my jewellery" sits inside
-  Teleport items, "Cast from runes, not tablets" inside Tablets and scrolls.
-- Opening a family lists each way. It's ticked while the route can use it, and unticked once the player turns it off.
-  A way that can't be used is greyed out and can't be ticked (it needs 45 Agility, has no charges or no uses left
-  today, is cooling down or in the Wilderness), and it ticks itself once it can be used (elzerma, 2026-10-20, from the
-  first hand check: no "ready" or "needs ..." words on the right). Every spell, ring, tree, pad, ship and cart is
-  listed; teleport items and tablets only if the player owns them (the atlas knows over 300). A way's hover says what it
-  needs, what's missing and its charges or uses left (elzerma: no "13 s quicker" in T7).
-- Single ways turn off in their family's list and from the Run tab: right-click a stop for "Don't use ..." on its
-  teleport or hop, the house, or boats on the way. The choices are kept for the account: a preset never brings back a
-  way that's off (they live in RunConfig, which applying a preset keeps, like the storage sources).
-- **From elzerma's hand checks (2026-10-20):** a family's tick box works like a list's: ticked with every usable way on,
-  a dash (`Style.partial`) with some off, empty when the family is off; ticking it (empty or dash) turns the family and
-  all its ways on, and ticking a way in a family that's off turns the family on for that way alone. "Switch spellbook
-  to cast" (off by default, elzerma's second hand check; kept for the account) sits below Avoid the Wilderness: off,
-  only spells on the spellbook in use are cast, and the others are greyed out with "the Lunar spellbook (Switch
-  spellbook to cast is off)"; the Spellbook Swap guided test turns it on for itself. Presets leave the families, ways,
-  Avoid the Wilderness and Switch spellbook alone, and still carry Travel style, Keep the last charge, Cast from runes
-  and walking (elzerma, picker, 2026-10-20: "as it is now"; stamina doses went in a1c9ecf). The Ferox
-  Enclave is a safe zone, so a teleport there isn't into the Wilderness (inside its pass-through barriers, x 3123-3154,
-  y up to 3639; leaving it on foot still is). The preset picker shows the preset last picked or saved when several
-  match (two presets differing only in ways turned off kept showing the first). An unreachable stop still says "No
-  unlocked way" when the ways turned off are why (elzerma's choice).
-- Turning a family or a single way off is a preference the route follows (as Shortest Path's toggles do), and the
-  way to steer travel (elzerma, 2026-10-20): "don't use this way" for a way the route keeps using that the player
-  can't or won't use; the route is planned again without it and still finds the fastest run.
-- **Per-location overrides go** (elzerma, 2026-10-18: "I don't want to stick to our list of travel methods in the tab,
-  I think we should ditch that and then essentially use shortest path's algo/methods for each run, but it would need to
-  simulate at the bank and optimize"). Every run is planned from every way the atlas knows (as T3 does), from the bank
-  the player gears up at, with its ways and bank trips chosen together (T4).
-- **The Locations list goes entirely** (elzerma, 2026-10-20, rather than the read-only list first planned here): the
-  Run tab's route already shows each stop's way and its time on hover (say it once), and no override stays behind, not
-  even in an advanced section. A pick could only name the plugin's own 89 ways and forced one way to a stop whatever
-  came before it.
+- The counts and times above are examples, not measured.
+- Opening a family lists each way with its state on the right: "ready", "needs 45 Agility", "no charges", "off".
+- Turning a family off is a preference the route follows (as Shortest Path's toggles do); per-location overrides stay.
 - The fairy ring way drop-down goes (those ways are ordinary teleports now).
-- What would help most ("with 45 Agility: 13 s quicker") can go on the Run tab's hover for the stop; said there only.
+- A location's hover may say what would help most ("with 45 Agility: 13 s quicker"); said there only.
 - The Run tab keeps leg times on hover (say it once) and adds the best time and splits from section 5.
-
-**Built (2026-10-20, branch `claude/remove-location-picks-9c3c6d`):** the Locations list, every per-location pick
-(teleport and how) and the warning "Your choice for X can't be used right now" are gone, and the planner follows no
-saved pick. Old saves and presets still load and their picks go at the next save. "Use runes instead of a tablet" is
-one tick box for every stop, "Cast from runes, not tablets" (on for anyone who had it at any stop). The fairy ring way
-drop-down is gone. "Defaults for every stop" is now "Ways to travel", with "Travel style" in place of "Auto (best)
-picks". A guided test can still fix one stop's teleport for itself (`RunConfig.testTravel`, never shown; the Spellbook
-Swap test needs Catherby by Camelot Teleport). Planning no longer works out a way to every location on each refresh for
-the list (about 6 ms on the client thread). Then the old tables go in their own session (T3's last step).
-
-**T7 built (2026-10-20, branch `claude/interesting-dhawan-3d02c4`):** the families and single ways above.
-`data/travel/TravelFamily` names the families; `data/travel/atlas/AtlasWays` holds the player's choices and puts each
-atlas teleport, hop and transport in its family, with a key that survives atlas rebuilds ("TELEPORTATION_ITEM|Ectophial",
-"FAIRY_RING|CKR"). `AtlasLegs` never plans a teleport, hop or way whose family or key is off; boats and Agility
-shortcuts on the way are left out by their steps, and the atlas's peeled ways give the way round. The Wilderness is kept
-out unless "Avoid the Wilderness" is unticked. Cooldown teleports are timed as the home teleport (10.5 s), spent once
-per run in `RoutePlanner.spendCharges` like a charge, and the planner's suggestions for a stop with no way skip families
-that are off. Bank teleports (`BankTeleport`) and the supply list's tablet or runes (`SupplyCalculator.usesTablet`)
-follow the families too: with tablets off a spell is cast from runes, with spells off only its tablet is used, and
-Teleport to House goes with House. `route/TravelWays` works out every way's state with each plan, from the planner's own
-rules, for the Travel tab. Saved in RunConfig (`travelFamilies`, `waysOff`, `avoidWilderness`), loaded from old saves
-with the defaults, and kept when a preset is applied. Tests: `TravelChoicesTest`, `TravelWaysTest`, `AtlasWaysTest`,
-`TabletChoiceTest`, and saves in `RunConfigTest` and `NewerSavesTest`. While a stop's leg is planned again after a
-charge or cooldown ran out, a leg worked out before it ran out is now planned again once rather than kept as "no
-charges left".
 
 ## 7. Tests
 
@@ -384,7 +306,7 @@ charges left".
 | Hosidius, Book of the Dead and skills necklace, 50 Agility | no Xeric's | Book of the Dead unless the necklace plus stepping stone is quicker on the atlas; with 30 Agility the necklace's walk is the long way round |
 | Falador Park to Taverley | 66 / 60 Agility | Over the rocks / round by the gate |
 | Gnome Stronghold to Tree Gnome Village | spirit trees | Spirit tree, then Elkoy |
-| Civitas illa Fortis to Kastori | Twilight's Promise | The whistle when it's quicker (elzerma, 2026-10-22), else the Civitas illa Fortis Teleport and Renu; preferring free ways, Renu from the pad |
+| Civitas illa Fortis to Kastori | Twilight's Promise | Renu from the pad, no whistle charge |
 | Troll Stronghold | 73 Agility and the diary / neither | Basalt to the roof / entrance and the way up inside |
 | Catherby herb and fruit tree, then bank | any | Patch order by the atlas; bank walk from the last patch |
 | Every enabled stop | fresh account | A way there, or listed as unreachable with what's missing |
@@ -394,8 +316,7 @@ charges left".
 | A run where saving slots can't avoid the bank trip | elzerma's | The fastest way per leg |
 
 - The existing scenario suites (elzerma's expected chains) keep passing or are updated with the reason.
-- **Route snapshots:** the full planned route for the three accounts, saved and diffed whenever the atlas is rebuilt
-  (`RouteSnapshotTest`, 2026-10-20).
+- **Route snapshots:** the full planned route for the three accounts, saved and diffed whenever the atlas is rebuilt.
 - **Referee comparison** (section 3, step 10) runs in the tool, not in the plugin's tests.
 
 ## 8. Help-list guided tests
@@ -424,10 +345,10 @@ three.
 | T1 | Atlas builder: places, peeling, re-timing, data files, report, referee | large | The report |
 | T2 | Atlas in the plugin, shadow mode: load, requirement mapping, teleports from data; the old planner still chooses; the dev log shows old against new per leg | medium | elzerma plays one run in the dev client, sends the log |
 | T3 | Planner on the atlas: legs composed as in section 4, special cases and hand tables removed, learned times out of choosing, scenario tests and snapshots | large | Hand checks: three runs |
-| T4 | Choosing ways with the inventory in mind (section 4, last part): the run planned from the bank the player gears up at, footprints, run-level moves, bank trips costed from the atlas, explanations | large | Hand checks: a big run |
+| T4 | Choosing ways with the inventory in mind (section 4, last part): footprints, run-level moves, bank trips costed from the atlas, explanations | large | Hand checks: a big run |
 | T5 | Journeys from atlas steps: generated step text, NPC and object outlines, walking lines to each step | medium | Hand checks: a boat or NPC journey |
 | T6 | Estimate and personal best: time constants, pace, best times and splits; remove "Share your run times" | medium | Hand checks: a run, then a faster one |
-| T7 | Travel tab: ways to travel by family, each way with on/off ("don't use this way", also from the Run tab), Wilderness. The per-location list went on 2026-10-20. Built 2026-10-20 (section 6) | medium | Hand checks on the tab |
+| T7 | Travel tab: ways to travel, Wilderness, locations with alternatives | medium | Hand checks on the tab |
 | T8 | Optional dev-client second opinion: at each leg, ask Shortest Path's `query` from the player's tile and log when its way is quicker | small | Log |
 | T9 | Help list, README, notices, release notes | small | None |
 
@@ -436,10 +357,6 @@ types that plan leaves out, and farming contracts. Crop types 1a is built and on
 happen at any time; its hops travel is replaced by the atlas in T3. Because the atlas already covers every patch in
 the game (section 3, step 2), each later crop-type sprint switches its patches on and rebuilds nothing in travel.
 Other sessions don't edit travel files (`data/travel/`, the leg code in `route/`) until T7 is done.
-
-**T9 last (elzerma, 2026-10-23):** T9 waits until crop types 1b and 1c are built, so the help list, README, notices and
-release notes are written once for the travel rework and the new crop types together. The order is T4 → T5 → 1b → 1c
-→ T9.
 
 ### T0 results (2026-10-17)
 
@@ -490,399 +407,6 @@ royal seed pod, Nemus by pendant (2 s quicker on the map), Falador Park to Falad
 - Player-planted spirit trees count as not planted in the bubble; give the maxed account grown trees.
 - Speed for the full atlas: reuse one Shortest Path config per pretend account (each refresh rereads every
   transport), ask with a set of target tiles per stop, and use several threads; about 0.4 s a question today.
-
-### T1 results (2026-10-18)
-
-**Built:** `tools/atlas` (`../../gradlew -p . atlas`, about 8 minutes on 22 threads) writes the six atlas files (1.2 MB of
-text, far less zipped in the jar) and `tools/atlas/report.md`; `../../gradlew -p . referee` writes
-`tools/atlas/referee.tsv`. `tools/atlas/patches.tsv` lists every farming patch in the game (100 rows: the plugin's 54,
-46 more for crop types to come), the plugin's rows checked against `PatchPoints` by `AtlasPatchListTest`.
-
-- **Size:** 822 places (71 patch places, 124 banks, 435 landings, 192 hubs), 986 teleports, 6,935 hops; 11,429 pairs
-  asked with 34,208 questions; 20,533 ways kept. No search hit the time limit.
-- **Checks:** every patch the plugin runs has a way from a teleport or hop landing. No way at all to six atlas-only
-  patches: the two underwater seaweed patches and the two coral nurseries (Shortest Path's map doesn't go there), the
-  Farming Guild's redwood and Hespori (their climb and hole aren't in its transports). They need hand steps when
-  their crop types are added.
-- **Today's 89 travel methods against the atlas** (report.md): 78 within 3 s. Nine of the eleven that aren't are
-  T0's findings or like them (CIQ, Trollheim, Rada's blessing, the Troll Stronghold entrance, Taverley by Falador
-  Teleport, the Mining Guild ladder, Auburnvale, AIS, the Ardougne boat). The other two compare different things:
-  Kastori's flower patch, which the plugin now runs, is beside the quetzal pad, and Civitas then Renu is a hop the
-  plugin adds itself.
-- **Referee:** the plugin's legs built from the atlas (`AtlasLegs`) agree with Shortest Path's own fastest answer,
-  teleports included, within 3 s on 577 of 600 legs between the stops the plugin runs, for the pretend player like
-  elzerma. The other 23 are the test's pretend vars, not the atlas (`AtlasRefereeTest`).
-- **Fixed on the way:** an item need is any one of its branches (any charge of a skills necklace), not all of them;
-  a hop from or to a player-planted spirit tree needs it planted (Shortest Path checks that outside its data); the
-  referee leaves the house out.
-- **Found:** `PatchPoints` puts the Weiss herb patch at 2847 3931, which the game cache says is the My Arm's Big
-  Adventure goutweed patch beside it; the herb patch is at 2848 3934. Left as it is (a follow-up, with its guided
-  test). Shortest Path's data gives 0 ticks to many climbs and stepping stones (listed in the report); they count as
-  1 tick, 2 for an agility shortcut, until real durations are set.
-
-### T2 status (2026-10-18)
-
-**Built, shadow mode only:** `data/travel/atlas/` reads the atlas (`TravelAtlas`), checks needs for a player
-(`AtlasNeed`, `AtlasAccount`: levels and quests from `AccessSnapshot`, items from `Holdings`, varbits and varplayers
-read on the client thread, transport families, planted spirit trees) and builds legs (`AtlasLegs`: a way, a teleport
-and a way, or a hop on foot or after a teleport). In the dev client (debug logging), every planned route is followed
-in the log by `Atlas shadow:` with each leg's plugin estimate and the atlas's quickest leg for the same player, and the
-totals. Nothing a player sees changes, and the atlas isn't read at all outside the dev client. The house counts too
-(`AtlasHouse`, from the player's house set-up: Teleport to House in, then a nexus portal by name, the jewellery box's
-exits up to its tier, or the house's fairy ring or spirit tree). Not yet: the spirit tree into the house (issue #16)
-and the start leg from where the player stands (the first leg is "from anywhere").
-
-**Check (needs elzerma):** play one run in the dev client and send the log; the `Atlas shadow:` lines are the evidence
-for switching the planner in T3.
-
-**T2 evidence (elzerma's dev-client run, 2026-10-18):** over the legs of two planned routes, the atlas's legs total
-541 s against the plugin's 700 s, and 442 s against 490 s. About half the legs agree within 2 s (Hosidius, Catherby,
-Lumbridge, Varrock, Port Phasmatys, Lletya, Gnome Stronghold, Falador Park, Explorer's ring). The atlas is quicker
-where the hand list is wrong or short: Troll Stronghold (8-22 s), Brimhaven by the sailors' amulet, Taverley by the
-skills necklace and the Crafting Guild balloon, Seers' Village by the Camelot Teleport's Seers' option, Nemus by the
-Mountain Guide, the Lumbridge north farm by the Chronicle; and it shows the plugin's own guesses were optimistic (from
-the Stronghold's tree patch the spirit tree is 36 tiles, not 11). T3 must still bring in what the atlas legs don't
-know yet: the quetzal whistle's real wait (the plugin's measured 13 s against Shortest Path's 4 ticks; the Kastori,
-Civitas and Nemus legs look 9 s too quick), charges and daily uses (Ardougne cloak, Explorer's ring), and the first
-leg from where the player stands. The `Shortest Path (live)` lines used the player's own Shortest Path settings, which
-use no teleport items, so they don't compare. elzerma: "i don't want to be locked to our list of travel methods".
-
-**T3 groundwork (2026-10-18), no behaviour change:** `AtlasLinks` ties an atlas teleport to the plugin's `TravelItem`
-(by the items it needs) or `Spell` (by name, or its tablet), for charges, daily uses, runes, Spellbook Swap and
-highlights. `AtlasLinksTest`: every `TravelMethod`'s item or spell has an atlas teleport, and each lands within 3
-tiles of where one of them does.
-
-**T6 built (2026-10-18):** "Share your run times" is gone. Each stop's leg now saves its time at the stop and its
-patches by type, and each run its bank time and the plan's estimate (`RunTimings`; old saves keep working).
-`run/TypeTimes` shares each stop's time between its types by patch count, and compares like with like: the best for
-this many patches of a type, the median time per patch over the last 10 runs, and the best pace (quickest per patch).
-On the Run tab: "Run finished in 9:50 - new best for 9 herbs!" with each type's time, best and median on hover (and in
-the game chat on a new best); before a run, "Best: 9 herbs 6:05, 4 trees 2:41" with the medians on hover; while
-running, a line under the clock after each stop, e.g. "-0:12 against your best pace" (bank visits left out); the
-estimate "About 9 min" at the player's own pace after three finished runs, with the plan's own estimate on hover.
-Runs from before this have no per-type times, so the whole run's best shows until new runs are done. Not done: a
-separate "Reset personal bests" (Settings > Reset > Everything already clears them). Learned times still steer the
-route until T3.
-
-**T8 built early (2026-10-18), as it feeds that check:** in the dev client, each newly planned route also asks the
-Shortest Path plugin (when installed) for its own fastest way for every leg, with the player's own Shortest Path
-settings and real account, and logs `Shortest Path (live):` beside the plugin's estimate (`run/ShortestPathSecondOpinion`).
-It only asks while none of our walking lines is drawn (they switch Shortest Path to walking only, and a drawn path
-cancels questions), so during a run it waits until the line is cleared.
-
-### T3 status (2026-10-18): the planner on the atlas, first part
-
-elzerma: "plan routes from the atlas with every teleport my account can use, keeping charges, daily uses and the
-whistle's real wait, and the first leg from where I stand." Built; the hand checks (three runs) are next.
-
-- **Every way the account can use** (`AtlasLegs`): every atlas teleport whose needs are met (items, spells, tablets,
-  capes, diary items, the whistle), the house (Teleport to House in, or "Your house" on a spirit tree once one grows in
-  it, then the nexus, jewellery box, fairy ring, spirit tree or front door), and hops taken on foot or after a teleport
-  (fairy rings, spirit trees, Renu, balloons, gliders, charter ships, canoes, minecarts, carpets, mushtrees). Nothing into
-  the Wilderness (Shortest Path's own area), no teleports with a cooldown.
-- **The plugin's own rules decide its own items and spells** (`RoutePlanner.teleportExtra`): an item needs a charge to
-  spare and a use left today, and nothing used up earlier in the run (pooled per item; the run is planned again without
-  it when it runs out, as before); a spell needs casting (levels, quests, a spellbook it can get to) and costs a
-  spellbook swap off its book; the supply list brings the runes. Daily uses are matched by where the teleport lands.
-- **Times from the plugin, not Shortest Path's animations:** the whistle 13 s (its measured wait, not 4 ticks), Renu
-  6 s, spirit trees 4.5 s, and since run 1 (below) fairy rings 15 s, balloons 26 s, charter ships 9 s and other menu
-  hops at least 8 s (first built with 4 s, 4.5 s and their ticks), spells 3 s, items 3.6 s,
-  out of the house's door when Teleport to House lands inside; walking tiles x 0.3 s and transport ticks x 0.6 s; the
-  same set-off overhead as before. The referee keeps Shortest Path's ticks (577 of 600 still agree).
-- **Recognised as the plugin's own methods** (`route/AtlasTravel`): where a teleport, hop or house exit lands where one
-  of the plugin's travel methods does, the same way (item, spell, ring, tree...), the leg is that method, so its journey
-  steps, highlights, supplies and charges carry on. `AtlasLinks` now holds every method's landing (from
-  `tools/walk/methods.tsv`, checked by a test). Otherwise the leg is new (`Departure.ATLAS`, `route/AtlasLeg`): the
-  teleport or hop's name, the boats and NPCs on the way as journey steps (each with its walking line), the item or
-  spell to outline, and on the supply list its teleport item, runes or tablet, Teleport to House, fares, logs and any
-  item the way needs that the plugin doesn't track.
-- **The first leg from where the player stands:** the atlas's places within 20 tiles of the player (a bank, a landing,
-  a spirit tree, a fairy ring), walked to in a straight line, as well as every teleport; so a walk or the tree beside
-  them can start the run. Planned from anywhere instead when supplies are missing and no bank is near.
-- **Learned times are out of choosing:** `LearnedTimes` is gone; recorded legs only feed the estimate and best times.
-- **"Finish near a bank"** uses the atlas's walk from the stop's patches to its nearest bank.
-- **Renu from a pad costs nothing** for the travel styles (it was counted as a whistle charge, on the old tables too).
-- **Speed:** the atlas is read in the background at start-up (about 0.6 s; until then routes use the old tables). After
-  warm-up a full 18-stop plan takes about 50 ms on the client thread, a second plan in the same refresh about 25 ms, the
-  Travel tab's picks about 6 ms; the first plan after start-up a few hundred ms.
-- **Fallback:** without the atlas the planner uses the old tables as before (minus learned times); the existing
-  scenario suites still test that path. (Both went on 2026-10-20: T3's last step, below.) The atlas has its own suite, `AtlasRouteTest` (the section 7 scenarios that
-  belong to T3, charges, daily uses, the whistle's wait, the first leg).
-- **Evidence** (`AtlasRouteTest`, an account like elzerma's with coins in the bank): their full run is 482 s of travel on
-  the atlas against 542 s on the old tables. Changes: Troll Stronghold 45 s (rocks at 41, 43 and 73 Agility) against
-  73 s; Kastori and Nemus Retreat by Civitas illa Fortis Teleport, then Renu (24 s and 37 s, Nemus with the Mountain
-  Guide) against the whistle (31 s) and AIS (40 s); the Farming Guild by Kharedst's memoirs and the Lovakengj minecart;
-  Brimhaven by Ardougne Teleport and the boat, 34 s against the old 42 s; Yanille's hops by the Watchtower Teleport.
-- **Dev client:** after each `Route planned:`, `The old tables' route (not used):` with the same run on the old tables.
-- **Hand check, run 1 (elzerma, 2026-10-18):** 22 stops in 1:05:34 (six crop types), no errors. Every new leg's
-  teleport, hop, boat and guide was spotted without a hand tick. Plain teleports and spirit trees landed on their
-  estimates (Catherby 27 s against 28, Lumbridge 21 against 25, Varrock 25 against 22, Civitas illa Fortis by its
-  teleport and Renu 35 against 36, Tree Gnome Village by the Grand Exchange's tree and Elkoy 46 against 41). The map
-  loads in the log time each part of a leg, and showed the hops' times were Shortest Path's animations: a fairy ring took
-  about 15 s and 20 s from the ring to landing (4 s planned; their CIR leg of 2026-10-15 ran 38 s over), the hot air
-  balloon about 26 s (4.5), a charter ship about 9 s (3.6). `TravelTimes` now has those, from their logs as section 5
-  says, and other menu hops (gliders, minecarts, carpets, mushtrees, canoes) at least 8 s until they're timed. Renu took
-  6, 14 and 10 s: left at 6 until more runs (at 10 the whistle takes over Varlamore's chains). Still over: the way up
-  through the Troll Stronghold without 73 Agility (44 s inside against about 15; 101 s and 109 s legs against 66 and
-  75), the Ectophial's leg through the energy barrier (49 s against 29, but 29 on 2026-10-15), and every leg after a
-  bank visit (7-12 s over, for T4's bank costs).
-- **Hand check, run 2 (elzerma, 2026-10-18, on the 847f620 build):** 14 stops in 25:43 (trees and herbs), started
-  with Start now at Gnome Stronghold without the later stops' saplings, seeds and payments, and used to look the guide
-  over, so few legs are clean timings. Those that ran straight landed near their estimates: Gnome Stronghold 8 s
-  against 8, Catherby 30 against 28, Hosidius 33 against 34, Taverley 30 against 30, Lumbridge 21 against 25, Varrock 18
-  against 22, the Ectophial 23 against 29, the Explorer's ring 13 against 18; the Ardougne cloak 20 against 13. The
-  Troll Stronghold was ticked off 14 tiles from its patch, at the rocks; Civitas illa Fortis, Falador Park, Nemus
-  Retreat and the Farming Guild include pauses (3 minutes before the teleport, a right-click menu, the open door at
-  Quetzacalli Gorge, fetching a skills necklace). The bank visit that came up the moment Start now was pressed, for the
-  items it started without, is why Start now now counts them as skipped.
-- **Hand check, run 3 (elzerma, 2026-10-18, on 3fea2fc):** 14 stops in 34:57 (trees and herbs) from the Farming
-  Guild. Nothing was asked missing at the start (the vault step took the part's seeds); the bank visit after Nemus
-  Retreat listed "4 x Guam seed (keep 1)" to deposit; at Varrock the Run tab asked about a mystic air staff and earth
-  runes and Bank for them added the visit (an 881 s leg with the detour). Only the Troll Stronghold and Catherby were
-  planted; every other stop was ticked off by hand on purpose, to keep the patches for more test runs. Legs that ran
-  straight: Civitas illa Fortis 35 s against 36, Port Phasmatys 24 against 29, Catherby 29 against 28. Over: the Troll
-  Stronghold 82 against 66 (the way up inside, as in run 1); the Ardougne cloak 30 against 13 and the slayer ring 26
-  against 13, both over in run 2 as well, mostly before the teleport (worth timing apart); Falador Park after the bank
-  48 against 23 (T4's bank costs); Nemus Retreat 169 s, 2 minutes of it at Civitas illa Fortis before Renu.
-- **elzerma's notes from run 1, each worked through (2026-10-18):**
-  - Written directions that Shortest Path's line already shows (down into the Troll Stronghold, up to the roof) are
-    "Follow the line to the ... patch" while the line is drawn (2cf561a).
-  - The growing vine rings the place to pick on Renu's, the whistle's and a balloon's map (847f620), twice as thick
-    there and lit and shaded (2cf561a); a teleport item's right-click option is coloured, and its place ringed in the
-    list (a46601d); once landed, the teleport's item and spell are no longer outlined (2cf561a).
-  - The sidebar lists a stop's patches in the order the guide takes them (2cf561a).
-  - Protection falls back in order: pay the gardener, then the best compost held (ultra, super, compost); paid trees
-    and fruit trees get no compost, paid allotments and hops still do (e0c8a53).
-  - Each part of a run carries only its own seeds and saplings: extras are outlined at a bank visit with how many to
-    keep, and the later parts' go in the bank before setting off (4049ecf).
-  - Getting ready is spelled out on the Run tab when the seed vault is part of it (f40d000).
-  - A missing item is named on the Run tab with Bank for them or Skip, instead of the next step becoming a bank visit
-    (453f675). Run 1 had two of those visits, both ticked away by hand.
-  - Closed doors: Shortest Path's data counts a door as 1 tick, so its line goes through Lumbridge castle's doors. The
-    atlas now counts 2 ticks more for a door or gate, and its pathfinder pays them, so a way round wins when it's as
-    quick. Shortest Path's own line in game is its own and still goes through.
-  - A line through tiles a permanently open door blocks (Quetzacalli Gorge, by the Mountain Guide) is Shortest Path's
-    map: a report for them, drafted for elzerma's OK first.
-  - The Troll Stronghold's line goes round by the second rocks; the atlas way is the same as Shortest Path's, so the
-    straight way from the top rocks to the entrance is likely blocked in its map: worth trying in game.
-  - "Ditch the Travel tab's list and use Shortest Path's ways for every run, simulating at the bank": the planner has
-    planned from the atlas since 92d4624; the list goes in T7 (section 6), planning from the bank with the inventory in
-    T4.
-- **elzerma's notes from the checks on 2026-10-19:**
-  - "Protected with compost instead" was unnecessary: gone, as the guide asks for the compost at the patch (6c9f9ad).
-  - Getting ready goes in one order every time: the seed vault for what the bank is short of, then the bank, where
-    everything is deposited (the Deposit inventory button is outlined) and the Farm run tab's items are taken. A run
-    starting at the Farming Guild takes its vault seeds before it starts too. The vault's section counts what to bring
-    out of it (it said 7 maple saplings when the bank had 1 and 6 were to take), and the bank's inventory counts the
-    seeds and saplings to take or put back, as the vault's does.
-  - Teleport jewellery from the atlas (the ring of dueling to the Fortis Colosseum) is worn when its slot is free.
-  - Checked by elzerma on 2026-10-22 (0ff295b): the vault's and bank's counts, Deposit inventory then the Farm run
-    tab, Harmony Island by the Mos le'Harmless teleport (or, turned off, Bill Teach's boat), tools not outlined at a
-    patch, Wear labels once armed at a patch, Bank for them / Skip, Start now, no highlights after landing and the tick
-    colours all passed. The seed vault's Getting ready step had named only the palm sapling, worked out before the
-    bank's maple saplings and irit seeds were known, so it never ticked: it now names what's still to take, as it
-    changes. The Ardougne cloak's three uses in a day are still to try.
-- **Not yet:** the patch order inside a stop; journeys written from the atlas's steps beyond boats and NPCs (T5);
-  spells the plugin doesn't know (Watchtower, Kourend Castle...) are planned only with their runes owned and on the
-  spellbook in use, and their runes go on the supply list as items; planning off the client thread (T4's search will
-  need it). The Travel tab (T7) was built on 2026-10-20 (section 6); the old tables went the same day (below).
-
-### T3's last step (2026-10-20): the old tables deleted
-
-Agreed with elzerma (picker, 2026-10-20), built after T7 was merged: every hand-made distance table goes with the
-planner's path that used it, the scenario suites plan on the atlas with test players that match their accounts, plus
-route snapshots, and banks come from the atlas.
-
-- **Gone** (4c8ed16): `TravelTimes`' tables (each way's walk and extra seconds, the walks between stops, the spirit tree,
-  Renu pad, balloon, fairy ring and bank walks); it keeps only the plugin's timing for each kind of travel (section 5).
-  `RoutePlanner`'s old path (`tableLeg`, `quickest`, `options` and their special cases), the dev log's "The old tables'
-  route (not used)", `FairyRingAccess`' walks to its rings, and the atlas report's comparison with `TravelTimes`
-  (`tools/atlas/report.md` keeps that section until the next rebuild). When nothing usable reaches a stop, the way to
-  bring (a tablet to buy, never for an ironman) is timed on the atlas from where it lands.
-- **Kept until T5:** `TravelMethod`, without distances (and without the fields only the old Travel tab list used): the
-  guide's names and written steps for the ways it knows (follow Elkoy, the Ardougne boat, the Taverley rocks), matched
-  to atlas ways by where they land. The link from atlas teleports to the plugin's items, spells, charges and daily uses
-  stays as it was: `AtlasLinks`, `ItemCharges`, `DailyLimits` (whose two daily teleports are saved keys).
-- **No atlas, no route:** planning waits the half second the atlas takes to read at start-up; if it can't be read, the
-  Run tab says "Travel data couldn't be read, so there's no route. Restart RuneLite; if it happens again, please use
-  Report a problem in Settings." and patches are still tracked.
-- **Banks from the atlas** (1159863, `AtlasBanks`): each stop's bank is the one the atlas walks to quickest on foot
-  from its patches (no boat or portal), timed from the patch furthest from it, and no further than Port Phasmatys's
-  (116 tiles), the longest the old table had. New: Hosidius (62 tiles), the Falador farm and Lumbridge (Draynor's bank,
-  73 and 105), the Ardougne farm (north Ardougne's, 91) and Taverley (Falador's west bank, 102). Civitas illa Fortis
-  banks in the city (77 tiles) rather than the Hunter Guild (89). None for Brimhaven, Kastori and Harmony Island (their
-  nearest banks are across the water) or the north Lumbridge hops (126 tiles). The Gnome Stronghold's upstairs bank
-  isn't in the atlas (Shortest Path's map has no way up), so it keeps one marked hand entry, 10 tiles, until the atlas
-  learns the ladder.
-- **Suites on the atlas** (4f04db9): test players' diaries and the unlocks read from varbits match their accounts,
-  and the account like elzerma's has coins for fares. That showed set-up slips the old tables never checked: the
-  Stronghold's spirit tree needs The Grand Tree, the unlimited cabbage teleport needs the hard Lumbridge diary, Ardougne
-  cloak 2's farm teleport needs the medium Ardougne diary, and the atlas planned a house only once its location was set.
-  Since fixed (2026-10-21, elzerma: "Game only, no drop-down"): where the house is and how Teleport to House lands are
-  read from the game (POH_HOUSE_LOCATION, POH_TELE_TOGGLE) instead of picked in Account > My house; with no house the
-  route uses none, and a house in a place the plugin doesn't know yet has every way out but the front door
-  (`AtlasHouse`). The places' values are Shortest Path's. elzerma's guided test (2026-10-22, a house in Hosidius)
-  showed Hosidius is 8, and that the teleport setting reads 0 when Teleport to House lands inside and 1 when it lands
-  outside. It passed on its re-run, so "Where your house is" left the help list. Both values are shown in Settings >
-  Debug > Detected rather than My house (elzerma). The setting is only the spell's and the tablet's left click: both
-  have had Inside and Outside on their right-click since 2018, and Shortest Path's "(Outside)" rows are that Outside,
-  for a house set to teleport inside (not the setting the other way round, as first written here). So (elzerma,
-  2026-10-23) the guide names and colours Outside on Teleport to House to a house's portal, which never walks out of
-  the house now, and Inside into a house set to teleport outside; only a cape, which goes by the setting, walks in
-  through the door. The spells' other places on their right-click are guided the same way: Camelot Teleport's Seers'
-  (hard Kandarin diary), Watchtower Teleport's Yanille (hard Ardougne) and Varrock Teleport's Grand Exchange (medium
-  Varrock), which the atlas already planned but the guide never said to pick.
-- **Route changes** (each explained in its test): without a whistle, Varlamore's legs each start with the Civitas illa
-  Fortis Teleport and Renu from the city's pad (6 s quicker than walking back to a pad); with 68 Agility, Taverley is
-  walked to over the rocks from whichever of Catherby and Falador Park is next to it; a whistle charge no longer counts
-  against a flight, so elzerma's Civitas illa Fortis, Kastori and Nemus Retreat legs go back to the whistle, under a
-  second quicker than the teleport and Renu (as asked on 2026-10-15). The suites first gave elzerma's account the
-  perfected whistle's unlimited charges and dropped the tie-break only for that; their hand checks showed theirs is the
-  enhanced whistle (9 charges), so on 2026-10-22 it went for every whistle. Renu from a pad keeps its 2 s preference.
-- **Hand checks (2026-10-22, the dev client on this branch):** the route plans at log-in (the atlas read in 100 ms)
-  and the dev log has no old-tables line. Kastori was still by the Civitas illa Fortis Teleport and Renu (24 s) over
-  elzerma's whistle (23 s), lost by the 1 s charge tie-break, until they turned the teleport off: fixed as above. A bank
-  visit for missing items at Civitas illa Fortis says "Bank near" the stop. With 68 Agility, Catherby is walked to from
-  Taverley over the rocks (planned, 28 s). Re-checked on the fix the same day, all passed: with the teleport back on,
-  Kastori, Civitas illa Fortis and Nemus Retreat by the whistle; the Gnome Stronghold's bank line walked to the upstairs
-  bank, its first step ticking on arrival; Taverley to Catherby walked in 27 s (28 s planned), an odd-looking path but
-  the atlas's. elzerma keeps "Start now" without items as skipped, not asked about (their second run, 2026-10-18).
-- **Route snapshots** (56ae37f, `RouteSnapshotTest`): the whole route for three test accounts (like elzerma's,
-  mid-level with no quests, maxed) is saved in `src/test/resources`; a change that moves one fails the test, with the
-  new routes in `build/route-snapshots.txt`. Worth a look there: the mid-level Yanille leg by the ring of wealth and
-  a Castle Wars recruiter, and the maxed Weiss leg by fairy ring and boat rather than the icy basalt.
-- **Follow-ups:** the Stronghold bank's ladder as an atlas extra (section 3, step 2).
-
-### The snapshots' two odd legs (2026-10-21)
-
-Both checked, and fixed as elzerma picked (picker, 2026-10-21):
-
-- **The maxed Weiss leg** went by fairy ring DKS and the boat (47 s), though the account holds an icy basalt. The atlas
-  is right: the basalt needs its item (22599) and Shortest Path's MY2ARM_STATUS = 207. The test players read 75, as
-  `AtlasPlayers` gives a var the value of its first check ("> 74") and the "= 207" one never replaced it. In game the
-  plugin read the real varbit, so the basalts hung on a finished quest reading exactly 207, which no source confirms
-  (Quest Helper's last step is 196); the wiki's only rule for both basalts is Making Friends with My Arm finished. So
-  `AtlasAccount` checks that quest for Shortest Path's MY2ARM_STATUS = 207 (the Travel tab names the quest when it's
-  missing), with a guided test (ICY_BASALT) for players who have it, which records what the varbit reads. The maxed
-  snapshot takes the icy basalt to Weiss (13 s) and the stony basalt to the Troll Stronghold's roof (14 s): 573 s
-  instead of 638 s, in a new order.
-- **The mid-level Yanille leg** went by the ring of wealth to the Grand Exchange, then "Join Castle Wars" with the
-  Zamorakian recruiter (65 s). The recruiters are real (the Games Zone, since May 2021), but joining puts the player in
-  a team's waiting room, not the lobby, and Castle Wars lets in only combat items and no capes, so a farm run can't
-  take them; Shortest Path added them in its PR #580 with no requirement, as its data can't say that. `TravelAtlas`
-  leaves out every way through them when it reads the atlas: 973 ways over 557 place pairs, 262 of which had no
-  other way kept. The mid-level snapshot reaches Yanille by charter ship from Brimhaven to Port Khazard (71 s): 543 s
-  instead of 537 s, in a new order.
-- **The Weiss herb tile** isn't why the basalt was skipped (it wins by 34 s from either). elzerma: `PatchPoints`'
-  2847 3931 and the cache's 2848 3934 both work, being about two tiles apart, so it stays.
-- **Follow-ups:** at its next rebuild, tools/atlas should leave the recruiters out of the pathfinder too, so those
-  place pairs get their next-best way. Not checked: since 17 December 2025 the stony basalt's left click goes to the
-  roof or the entrance, whichever the player set, with both on its right-click menu; the atlas has two teleports.
-
-### T4 build plan (2026-10-23)
-
-elzerma (picker, 2026-10-23): **"Fewest items to bring" goes**; a saved choice of it loads as Fastest. Measured on the
-test account like elzerma's with every crop type (24 stops, 52 patches, 65 slots): a plan takes about 47 ms, the supply
-list about 1.5 ms, and placing bank visits counts the supply list once per stretch tried (about 150 stretches), so
-scoring one choice of ways for the whole run takes tens of milliseconds. A search over every leg's ways can't run on
-the client thread, so:
-
-1. **"Fewest items" removed** (`TravelStyle`, `RoutePlanner.stylePenalty`), with the load migration and a test.
-2. **The run's assembly made pure:** route, supply list and bank visits come out of `RunService.refresh` into one
-   class the tests can drive (`RunAssembly`), with the item name, price and wear-slot lookups passed in. Behaviour
-   unchanged; snapshots unchanged.
-3. **Each leg's alternatives:** for the chosen order, `RoutePlanner` lists each leg's ways within a minute of its
-   fastest (one per thing carried, so ten ways using the same necklace count once), as legs ready to swap in, and
-   checks a whole choice of ways against the charges and daily uses held, as `spendCharges` does.
-4. **Footprints:** what a way needs carried, as keys that combine as a set (a teleport item, a tablet kind, each rune
-   type of a spell, coins, a balloon log, the dramen staff). Only used to pick which swaps are worth scoring.
-5. **The search** (section 4, last part), only for a run that banks partway (a run that fits has nothing to gain): from
-   the fastest ways and their bank visits, try each swap the footprints say could free a slot in a stretch, including
-   "this item on every leg where it's within a minute"; score the few best by the real thing, the whole run's travel
-   plus its bank visits with the supply list counted again; keep the best, repeat until nothing improves (at most a few
-   rounds and a time limit). Ties fall to the travel style. Then the stop order is checked once with the chosen ways.
-6. **Off the client thread:** the route as today is shown at once; the search runs on RuneLite's executor with the
-   inputs read on the client thread, and its result is applied on the next refresh if the plan it started from is
-   still the plan (otherwise it's dropped and started again). Cancelled at shutdown.
-7. **Explained:** a swapped leg says why on the Run tab's hover and in the dev log, e.g. "Skills necklace to Hosidius,
-   4 s slower: frees a slot, so one bank visit fewer (saves 45 s)" (said once, on the hover).
-8. **Bank costs:** `BankPlanner.BANK_SECONDS` (15 s) checked against elzerma's logs; the legs after a bank ran 7-12 s
-   over in runs 1 and 3.
-9. **Tests:** a run where one shared necklace saves a bank visit takes it; a run that fits never swaps a leg; charges
-   are never overspent by a swap; the search result is the same off the thread as on it; snapshots for banked runs.
-   Hand check: a big run (every type ticked) in the dev client, with the log.
-
-**T4 built (2026-10-23, branch `claude/1c-plan-file-name-0cf248`), awaiting elzerma's hand check:**
-
-- **How it chooses** (`route/TravelSearch`, `route/Footprint`, `RouteAtlas.avoiding`): rather than swapping single legs,
-  the search tells the planner what to leave at home (a teleport item, a tablet kind, a rune type, coins, balloon
-  logs, the fairy ring staff), and the whole run is planned again without it: every leg that used it takes its next
-  best way (within two minutes; the quickest way when nothing else gets there), the stop order is worked out again,
-  charges are spent as before, and the supplies and bank visits are counted again. Each thing carried is screened by
-  the route and slot count alone (no bank visits placed); those that free a slot for less than the visits cost are
-  left at home one more at a time, cheapest per slot first (one alone rarely frees enough), each set weighed as the
-  whole run with its bank visits, and the quickest run kept if it's at least 3 s quicker.
-- **What it found** on the test account like elzerma's: their usual runs keep the quickest ways. Herbs, trees and
-  fruit trees need 39 slots and one 25 s visit (ring of dueling to Castle Wars); the teleports free at most 8 slots,
-  as seeds, saplings and compost fill the inventory. Every crop type: 97 slots over four parts, nothing to gain. Of 52
-  random runs that bank, 3 saved a visit (15-19 s: the Ectophial left at home, or the slayer ring and teleport
-  crystal) and 3 banked somewhere a little quicker. So the search mostly confirms the quickest ways.
-- **Speed:** a whole run with its bank visits takes 100-200 ms to count, so the search takes about a second (6 s for
-  every crop type at once). It runs on a thread of its own (RuneLite's executor is shared with other plugins), from
-  the quickest run, which shows at once; its answer is used while that run stays the same, counted again on the
-  client thread with the game's item lookups. Stopped at shutdown.
-- **Explained:** a leg that isn't the quickest way says why on the Run tab's hover, e.g. "7 s slower than the quickest
-  way, so your Ectophial can stay in the bank: one bank visit fewer, 15 s quicker overall", and in the dev log under
-  `Route planned:`.
-- **Bank costs:** left at 15 s for now. The only clean visit in elzerma's logs (2026-10-18, after Nemus Retreat) took
-  36 s from opening the bank to done, during a test run; the dev log now times each visit from the stop's last patch
-  ("Bank visit done after X: N s from the last patch, by ...") so the big-run check gives the number.
-- **"Fewest items to bring"** went at the start (above). elzerma (2026-10-24): if a GitHub issue asks for it, rebuild
-  it as a feature of its own rather than bring the old style back.
-- **Not done:** planning the quickest run itself off the client thread. The patch order inside a stop is dropped: once at a stop, the guide outlines what to use next with no route from the atlas (elzerma, 2026-10-24; patch-actions.md).
-- **Hand checks (elzerma, 2026-10-24), passed:** their usual run keeps the quickest ways with no stutter; every crop
-  type at once shows a banked route at once and stays smooth, with no leg swapped; the Travel style list has the three
-  styles. The dev log had searches of 1-3 s, each "leave at home: nothing". Merged to master. Bank visits timed in their
-  full run: 19 s (an unplanned visit by ring of dueling), 89 s and 106 s from the last patch (the planned ones, with
-  deposits and a wrongly asked missing item), so 15 s of banking is low; to be set once the missing-item fix below is in.
-
-### T5 build plan (2026-10-24)
-
-Today a leg the atlas finds that is one of the plugin's own methods takes that method's hand-written journey
-(`TravelMethod`'s `then`: follow Elkoy, Captain Barnaby's boat, the Taverley rocks, the Troll Stronghold's roof, the
-Mining Guild's ladder...), and only a leg the plugin doesn't know (`Departure.ATLAS`) has its boats and NPCs from the
-atlas. The atlas's steps carry what's needed for every leg: each step's menu is the right-click option, who or what
-it's used on and its NPC or object id ("Travel Primio 12888", "Brimhaven Captain Barnaby 8763", "Climb-over Stile
-7527"), with where it starts and ends.
-
-1. **Every leg's journey from the atlas:** the planner writes the boats, NPCs, portals and hops on the way from the
-   leg's atlas option whether or not it's one of the plugin's methods, and the hand steps in `TravelMethod` go. Kept:
-   leaving the house by its portal after a spirit tree into it, which the atlas has no step for.
-2. **Step text from the menu:** an option that's a verb reads as the game's right-click ("Travel Mountain Guide",
-   "Take-boat Monk of Entrana"); one that's a place reads "Captain Barnaby: Brimhaven"; a fare on the way is added
-   ("(30 coins)"). The menu is read with the step's name, so a place of several words ("Land's End") isn't split.
-3. **Outlines:** the step's NPC (by name, as now) or, when it's an object (a portal, a lever, a ladder, a rowboat), the
-   object with the menu's id near where the step starts.
-4. **Directions without Shortest Path's line:** the Agility shortcuts and the ladders and stairs on the way, in the
-   game's words, from the atlas (which only takes shortcuts the player's levels allow), e.g. "Climb Rocks, then
-   Climb-up Ladder". With the line shown it stays "Follow the line to the ... patch". The route list names only the
-   rides ("Ardougne Teleport, then Captain Barnaby: Brimhaven"), not every stile.
-5. **Tests:** the menu reading; the snapshots' journeys (Elkoy, the Ardougne boat, Brother Tranquility, the Mountain
-   Guide) still there from the atlas; the house's portal step after a spirit tree. Snapshots updated after a look.
-   Hand check: a boat or NPC journey (Brimhaven by the Ardougne boat, Tree Gnome Village by Elkoy, Harmony Island).
-
-**T5 built (2026-10-24, branch `claude/1c-plan-file-name-0cf248`, 256cd98 and 0fb333e), awaiting elzerma's hand check:**
-as planned above. The route snapshots changed only in wording, every leg's time the same: "Ardougne Teleport, then boat
-to Brimhaven", "Spirit tree (Tree Gnome Village), then follow Elkoy", "then travel Bill Teach, then transport Brother
-Tranquility"; Trollheim and the Falador Teleport to Taverley lost their written steps from the route list (the climb and
-the rocks are directions on the way). `TravelMethod` keeps names, items, spells, requirements, the nexus and jewellery
-box links; `JourneyStep` lost its Agility variants (the atlas only takes shortcuts the player can use). An object is
-outlined by id within 3 tiles of where its step starts; an NPC by name as before.
-
-**Hand checks (elzerma, 2026-10-24):** the Ardougne boat ("Captain Barnaby: Brimhaven (30 coins)", outlined, ticking on
-the crossing), Harmony Island, the Troll Stronghold by Trollheim Teleport and the wording everywhere passed. Elkoy didn't
-come up: the run was armed again inside the hedge maze, where the fruit tree is in range, so the stop counted as reached
-(the old hand step did the same). Fixed in c969ddb (a ride still ahead within 25 tiles comes first); elzerma's re-check passed (Elkoy led them out and the stop ticked). T5 is done and merged to master.
 
 ## 10. Risks
 

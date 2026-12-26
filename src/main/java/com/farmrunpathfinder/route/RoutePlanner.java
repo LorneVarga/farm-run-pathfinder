@@ -1,26 +1,19 @@
 package com.farmrunpathfinder.route;
 
 import com.farmrunpathfinder.access.AccessSnapshot;
+import com.farmrunpathfinder.data.AchievementDiary;
 import com.farmrunpathfinder.data.Location;
 import com.farmrunpathfinder.data.MetaOrder;
 import com.farmrunpathfinder.data.Patch;
 import com.farmrunpathfinder.data.Requirement;
+import com.farmrunpathfinder.data.SupplyItems;
 import com.farmrunpathfinder.data.Unlock;
 import com.farmrunpathfinder.data.travel.FairyRingAccess;
-import com.farmrunpathfinder.data.travel.JourneyStep;
 import com.farmrunpathfinder.data.travel.Spell;
-import com.farmrunpathfinder.data.travel.TravelFamily;
 import com.farmrunpathfinder.data.travel.TravelItem;
 import com.farmrunpathfinder.data.travel.TravelKind;
 import com.farmrunpathfinder.data.travel.TravelTimes;
 import com.farmrunpathfinder.data.travel.TravelMethod;
-import com.farmrunpathfinder.data.travel.atlas.AtlasBanks;
-import com.farmrunpathfinder.data.travel.atlas.AtlasHouse;
-import com.farmrunpathfinder.data.travel.atlas.AtlasLegs;
-import com.farmrunpathfinder.data.travel.atlas.AtlasLinks;
-import com.farmrunpathfinder.data.travel.atlas.AtlasOption;
-import com.farmrunpathfinder.data.travel.atlas.AtlasWays;
-import com.farmrunpathfinder.data.travel.atlas.TravelAtlas;
 import com.farmrunpathfinder.settings.PohSetup;
 import com.farmrunpathfinder.settings.RunConfig;
 import com.farmrunpathfinder.settings.TravelStyle;
@@ -28,24 +21,18 @@ import com.farmrunpathfinder.supply.Holdings;
 import com.farmrunpathfinder.supply.SupplyCalculator;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumMap;
 import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.Quest;
+import net.runelite.api.Skill;
 
 /**
  * Orders the stops and picks how to reach each one (SPEC 12).
  *
- * <p>Every leg is in seconds. On the travel atlas (docs/plans/travel-rework.md, sprint T3) every way the player can use
- * is weighed: any teleport, hop or way out of their house, from where they are, timed by the atlas's walking tiles and
- * transport ticks with the plugin's own timing for each kind of teleport (the quetzal whistle's wait). Without the atlas
- * (not read yet, or it couldn't be) no stop has a way. The player's recorded times never choose (elzerma, 2026-10-17:
- * times are for the estimate and personal bests). Preferences (prefer walking, the travel style)
- * only choose between ways of making a leg; they never change its seconds. A leg the player can't make yet carries a
+ * <p>Every leg is in seconds: the estimate from {@link TravelTimes} (cast, walk, rides, overhead), replaced by
+ * the player's own recorded times once there are enough. Preferences (prefer walking, the travel style) only
+ * choose between ways of making a leg; they never change its seconds. A leg the player can't make yet carries a
  * penalty for the ordering so it goes where it hurts least, but its seconds stay honest.
  */
 public final class RoutePlanner
@@ -54,11 +41,13 @@ public final class RoutePlanner
 	/** With "prefer walking" on, a walk up to this much slower than a teleport is chosen instead. */
 	static final double PREFER_WALKING_SECONDS = 8.0;
 	/**
-	 * Renu from a nearby pad (free: no runes, no whistle charge) wins a near tie with a teleport into Varlamore (elzerma:
-	 * run back to the Kastori pad for Renu). A whistle charge is no tie-break of its own: a charge to reach the Hunter
-	 * Guild is fine (elzerma, 2026-10-13), and at 4 s, then 1 s, it lost their quicker whistle flights to the Civitas illa
-	 * Fortis Teleport, which costs runes (2026-10-15, 2026-10-22).
+	 * What spending a quetzal whistle charge is worth in the route's ordering (not its times): charges are few and
+	 * recharged by hand (elzerma, 2026-10-13: a charge to reach the Hunter Guild is fine, a long run back to its pad
+	 * from Ortus isn't). Only a tie-breaker: at 4 it lost a faster whistle flight to the Civitas illa Fortis Teleport, which
+	 * costs runes (elzerma, 2026-10-15). Renu's preference still keeps the Kastori pad ahead of the whistle.
 	 */
+	static final double WHISTLE_CHARGE_PENALTY = 1.0;
+	/** Renu from a nearby pad (free, no runes) wins a near tie with a teleport into Varlamore. */
 	static final double RENU_PREFERENCE = 2.0;
 	/** Switching spellbook at a house altar and back again later (two trips to the altar). */
 	static final double SPELLBOOK_SWAP = 2 * (TravelTimes.TELEPORT + TravelTimes.HOUSE_WALK + 3.0);
@@ -70,48 +59,48 @@ public final class RoutePlanner
 	static final double SECONDS_PER_PATCH = 20;
 	/** Above this many stops, use a fast near-optimal search instead of an exact one. */
 	static final int EXACT_LIMIT = 14;
-	/** The first leg also starts from the atlas's places this close to where the player stands (straight-line tiles). */
-	static final int FIRST_LEG_TILES = 20;
-	/** For "finish near a bank": a stop with no bank by it counts as this far from one (70 tiles' walk). */
-	static final double NO_BANK_SECONDS = 70 * TravelTimes.SECONDS_PER_TILE;
 
 	private final RunConfig config;
 	private final AccessSnapshot access;
 	private final Holdings holdings;
 	private final PohSetup poh;
-	/** The travel atlas for this player, or null if it hasn't been read (no stop has a way then). */
-	private final RouteAtlas atlas;
+	private final LearnedTimes learned;
+	/** Work out Auto's own pick, ignoring any teleport the player chose (for showing "Auto (best)"). */
+	private boolean ignoreChoices;
 	/** Charges held before the run, for ruling out items with none to spare. */
 	private final ChargeBudget startCharges;
 	/** Items whose charges ran out earlier in the run being planned. */
 	private final Set<TravelItem> usedUp = EnumSet.noneOf(TravelItem.class);
 	/** Daily-limited teleports with no uses left today, found while planning. */
 	private final Set<TravelMethod> usedUpToday = EnumSet.noneOf(TravelMethod.class);
-	/** Kinds of cooldown teleport (home, minigame) already used once in the run being planned. */
-	private final Set<String> cooldownsUsed = new HashSet<>();
 	/** A stop the player is close to but not at, so the run can start by walking there; null if none. */
 	private Location near;
 	private int nearTiles;
 	/** Where the run sets off from for a reason (the Farming Guild, for its seed vault), or null. */
 	private Location startFrom;
-	/** The run's patches: a stop's legs go to and from its patches in the run (all its patches if it has none). */
-	private List<Patch> patches = Collections.emptyList();
-	/** The atlas's places near where the player stands, with the seconds to walk there, for the first leg. */
-	private Map<Integer, Double> nearby = Collections.emptyMap();
-	/** Each stop's atlas places, worked out once. */
-	private final Map<Location, List<Integer>> places = new EnumMap<>(Location.class);
-	/** Legs from the atlas for this player, rebuilt when an item or a daily teleport runs out partway. */
-	private AtlasLegs atlasLegs;
-	private int atlasLegsFor = -1;
 
-	private RoutePlanner(RunConfig config, AccessSnapshot access, Holdings holdings, PohSetup poh, RouteAtlas atlas)
+	private RoutePlanner(RunConfig config, AccessSnapshot access, Holdings holdings, PohSetup poh,
+		LearnedTimes learned)
 	{
 		this.config = config;
 		this.access = access;
 		this.holdings = holdings;
 		this.poh = poh;
-		this.atlas = atlas != null && !atlas.getAtlas().isEmpty() ? atlas : null;
+		this.learned = learned;
 		this.startCharges = new ChargeBudget(holdings, config.isKeepLastCharge());
+	}
+
+	/**
+	 * How Auto (best) would reach a location from anywhere (e.g. straight from the bank), ignoring what the
+	 * player chose for it. Shown on the location's row in the Travel tab.
+	 */
+	public static RouteStop autoPick(Location to, RunConfig config, AccessSnapshot access, Holdings holdings,
+		PohSetup poh, LearnedTimes learned)
+	{
+		final RoutePlanner planner = new RoutePlanner(config, access, holdings, poh, learned);
+		planner.ignoreChoices = true;
+		final Leg leg = planner.bestLeg(null, to);
+		return new RouteStop(to, leg.method, leg.departure, leg.seconds, leg.needsSupplies, leg.breakdown);
 	}
 
 	/**
@@ -119,42 +108,49 @@ public final class RoutePlanner
 	 * e.g. Tree Gnome Village from the Gnome Stronghold.
 	 */
 	static boolean chainsFrom(Location from, Location to, RunConfig config, AccessSnapshot access,
-		Holdings holdings, PohSetup poh, RouteAtlas atlas)
+		Holdings holdings, PohSetup poh, LearnedTimes learned)
 	{
-		return chainSaving(from, to, config, access, holdings, poh, atlas) > 0;
+		return chainSaving(from, to, config, access, holdings, poh, learned) > 0;
 	}
 
 	/** How much quicker a stop is to reach onward from another stop than from anywhere; 0 if it isn't. */
 	static double chainSaving(Location from, Location to, RunConfig config, AccessSnapshot access,
-		Holdings holdings, PohSetup poh, RouteAtlas atlas)
+		Holdings holdings, PohSetup poh, LearnedTimes learned)
 	{
-		final RoutePlanner planner = new RoutePlanner(config, access, holdings, poh, atlas);
+		final RoutePlanner planner = new RoutePlanner(config, access, holdings, poh, learned);
 		return Math.max(0, planner.bestLeg(null, to).seconds - planner.bestLeg(from, to).seconds);
 	}
 
 	/** The best way to a stop from anywhere, e.g. after a bank teleport. */
 	static RouteStop fromAnywhere(Location to, RunConfig config, AccessSnapshot access, Holdings holdings,
-		PohSetup poh, RouteAtlas atlas)
+		PohSetup poh, LearnedTimes learned)
 	{
-		return between(null, to, config, access, holdings, poh, atlas);
+		return between(null, to, config, access, holdings, poh, learned);
 	}
 
 	/** The best way from one place to another, e.g. from a stop to the Farming Guild's bank; from anywhere if null. */
 	static RouteStop between(Location from, Location to, RunConfig config, AccessSnapshot access, Holdings holdings,
-		PohSetup poh, RouteAtlas atlas)
+		PohSetup poh, LearnedTimes learned)
 	{
-		return new RoutePlanner(config, access, holdings, poh, atlas).bestLeg(from, to).stop(to);
+		final Leg leg = new RoutePlanner(config, access, holdings, poh, learned).bestLeg(from, to);
+		return new RouteStop(to, leg.method, leg.departure, leg.seconds, leg.needsSupplies, leg.breakdown);
+	}
+
+	public static Route plan(List<Patch> patches, RunConfig config, AccessSnapshot access, Holdings holdings,
+		PohSetup poh)
+	{
+		return plan(patches, config, access, holdings, poh, LearnedTimes.NONE, null);
 	}
 
 	/**
 	 * @param patches the patches in this run
-	 * @param atlas the travel atlas for this player; without it no stop has a way
+	 * @param learned the player's recorded leg times
 	 * @param here the stop the player is standing at, or null: the run starts there with no travel (GitHub #1)
 	 */
 	public static Route plan(List<Patch> patches, RunConfig config, AccessSnapshot access, Holdings holdings,
-		PohSetup poh, RouteAtlas atlas, Location here)
+		PohSetup poh, LearnedTimes learned, Location here)
 	{
-		return plan(patches, config, access, holdings, poh, atlas, here, null, 0);
+		return plan(patches, config, access, holdings, poh, learned, here, null, 0);
 	}
 
 	/**
@@ -162,9 +158,9 @@ public final class RoutePlanner
 	 * @param nearTiles how far the player is from that stop's nearest patch
 	 */
 	public static Route plan(List<Patch> patches, RunConfig config, AccessSnapshot access, Holdings holdings,
-		PohSetup poh, RouteAtlas atlas, Location here, Location near, int nearTiles)
+		PohSetup poh, LearnedTimes learned, Location here, Location near, int nearTiles)
 	{
-		return plan(patches, config, access, holdings, poh, atlas, here, near, nearTiles, null);
+		return plan(patches, config, access, holdings, poh, learned, here, near, nearTiles, null);
 	}
 
 	/**
@@ -173,17 +169,7 @@ public final class RoutePlanner
 	 *     from there. Standing at a stop or a start picked in the Run options comes first.
 	 */
 	public static Route plan(List<Patch> patches, RunConfig config, AccessSnapshot access, Holdings holdings,
-		PohSetup poh, RouteAtlas atlas, Location here, Location near, int nearTiles, Location startFrom)
-	{
-		return plan(patches, config, access, holdings, poh, atlas, here, near, nearTiles, startFrom, null);
-	}
-
-	/**
-	 * @param tile where the player stands, or null: with the atlas, the first leg can also start on foot from there
-	 *     (a walk, the spirit tree or fairy ring beside them) rather than by a teleport from anywhere
-	 */
-	public static Route plan(List<Patch> patches, RunConfig config, AccessSnapshot access, Holdings holdings,
-		PohSetup poh, RouteAtlas atlas, Location here, Location near, int nearTiles, Location startFrom, WorldPoint tile)
+		PohSetup poh, LearnedTimes learned, Location here, Location near, int nearTiles, Location startFrom)
 	{
 		final List<Location> stops = new ArrayList<>();
 		for (Location location : Location.values())
@@ -201,12 +187,10 @@ public final class RoutePlanner
 		{
 			return new Route(new ArrayList<>(), config.getRouteMode(), 0, 0);
 		}
-		final RoutePlanner planner = new RoutePlanner(config, access, holdings, poh, atlas);
+		final RoutePlanner planner = new RoutePlanner(config, access, holdings, poh, learned);
 		planner.near = near;
 		planner.nearTiles = nearTiles;
 		planner.startFrom = startFrom;
-		planner.patches = patches;
-		planner.nearby = planner.nearbyPlaces(tile);
 		return planner.plan(stops, patches.size(), here);
 	}
 
@@ -217,7 +201,7 @@ public final class RoutePlanner
 	private Route plan(List<Location> stops, int patchCount, Location here)
 	{
 		final Route first = order(stops, patchCount, here);
-		if (usedUp.isEmpty() && usedUpToday.isEmpty() && cooldownsUsed.isEmpty())
+		if (usedUp.isEmpty() && usedUpToday.isEmpty())
 		{
 			return first;
 		}
@@ -255,7 +239,7 @@ public final class RoutePlanner
 		final double[] endCost = new double[n];
 		for (int j = 0; j < n; j++)
 		{
-			endCost[j] = config.isEndNearBank() ? bankSeconds(stops.get(j)) : 0;
+			endCost[j] = config.isEndNearBank() ? bankTiles(stops.get(j)) * SECONDS_PER_TILE : 0;
 		}
 		// Already standing at a stop: start there, with nothing to travel or bring for it
 		final int standingAt = here == null ? -1 : stops.indexOf(here);
@@ -282,10 +266,10 @@ public final class RoutePlanner
 			// the search, which would trade it for a second or two (e.g. ending the run at the Stronghold's bank);
 			// a player near a patch expects to do it first.
 			final int j = stops.indexOf(near);
-			final double walk = nearTiles * SECONDS_PER_TILE + TravelTimes.WALK_OVERHEAD;
+			final double walk = learned.adjust(null, near, null, Departure.WALK,
+				nearTiles * SECONDS_PER_TILE + TravelTimes.WALK_OVERHEAD);
 			// Teleports carry the walking preference, as everywhere else
-			final boolean travels = firstLeg[j].departure != Departure.WALK && firstLeg[j].departure != Departure.NONE;
-			if (walk < firstLeg[j].seconds + (travels ? teleportPreference() : 0))
+			if (walk < firstLeg[j].seconds + (firstLeg[j].method != null ? teleportPreference() : 0))
 			{
 				firstLeg[j] = new Leg(null, Departure.WALK, walk, false, nearTiles + " tiles from here");
 			}
@@ -310,13 +294,15 @@ public final class RoutePlanner
 				break;
 		}
 
-		final Leg[] chosen = spendCharges(stops, order, firstLeg[order[0]], legs, offStop ? startFrom : null);
+		final Leg[] chosen = spendCharges(stops, order, firstLeg[order[0]], legs);
 		final List<RouteStop> result = new ArrayList<>();
 		double travel = 0;
 		for (int k = 0; k < order.length; k++)
 		{
-			result.add(chosen[k].stop(stops.get(order[k])));
-			travel += chosen[k].seconds;
+			final Leg leg = chosen[k];
+			result.add(new RouteStop(stops.get(order[k]), leg.method, leg.departure, leg.seconds, leg.needsSupplies,
+				leg.breakdown));
+			travel += leg.seconds;
 		}
 		travel += endCost[order[order.length - 1]];
 		return new Route(result, config.getRouteMode(), travel, patchCount * SECONDS_PER_PATCH,
@@ -582,38 +568,10 @@ public final class RoutePlanner
 		return order;
 	}
 
-	/**
-	 * Seconds from a stop to its nearest bank, for "finish near a bank": the atlas's way from the stop's patches in the
-	 * run to any bank it knows; else the bank by the stop the atlas can't reach (AtlasBanks), else 70 tiles' worth.
-	 */
-	private double bankSeconds(Location location)
+	static int bankTiles(Location location)
 	{
-		final AtlasLegs legs = legs();
-		Double best = null;
-		if (legs != null)
-		{
-			for (int from : places(location))
-			{
-				for (TravelAtlas.Place bank : atlas.getAtlas().getPlaces())
-				{
-					if (bank.getKind() != TravelAtlas.Kind.BANK)
-					{
-						continue;
-					}
-					final AtlasOption walk = legs.walk(from, bank.getId());
-					if (walk != null && (best == null || walk.getSeconds() < best))
-					{
-						best = walk.getSeconds();
-					}
-				}
-			}
-		}
-		if (best != null)
-		{
-			return best;
-		}
-		final AtlasBanks.Bank bank = AtlasBanks.near(location);
-		return bank != null ? bank.getSeconds() : NO_BANK_SECONDS;
+		final Integer tiles = TravelTimes.bankTiles(location);
+		return tiles != null ? tiles : TravelTimes.NO_BANK_TILES;
 	}
 
 	// Legs
@@ -632,17 +590,6 @@ public final class RoutePlanner
 		final double cost;
 		/** How the seconds were worked out, for the log. */
 		final String breakdown;
-		/** The way, for a leg only the atlas knows ({@link Departure#ATLAS}); otherwise null. */
-		final AtlasLeg atlas;
-		/** What the leg uses that the player can turn off on the Travel tab (AtlasWays keys), from the atlas. */
-		final List<String> ways;
-		/** The kind of cooldown teleport it uses (a home or minigame teleport, one of each per run), or null. */
-		final String cooldown;
-		/**
-		 * What to pick on its spell's or tablet's right-click: a spell's other place (Camelot Teleport's "Seers'"), Teleport
-		 * to House's "Outside", or "Inside" into a house set to teleport outside; null if it's the left click.
-		 */
-		final String spellOption;
 
 		Leg(TravelMethod method, Departure departure, double seconds, boolean needsSupplies, String breakdown)
 		{
@@ -652,24 +599,6 @@ public final class RoutePlanner
 		Leg(TravelMethod method, Departure departure, double seconds, boolean needsSupplies, double penalty,
 			String breakdown)
 		{
-			this(method, departure, seconds, needsSupplies, penalty, breakdown, null);
-		}
-
-		Leg(TravelMethod method, Departure departure, double seconds, boolean needsSupplies, double penalty,
-			String breakdown, AtlasLeg atlas)
-		{
-			this(method, departure, seconds, needsSupplies, penalty, breakdown, atlas, Collections.emptyList(), null);
-		}
-
-		Leg(TravelMethod method, Departure departure, double seconds, boolean needsSupplies, double penalty,
-			String breakdown, AtlasLeg atlas, List<String> ways, String cooldown)
-		{
-			this(method, departure, seconds, needsSupplies, penalty, breakdown, atlas, ways, cooldown, null);
-		}
-
-		Leg(TravelMethod method, Departure departure, double seconds, boolean needsSupplies, double penalty,
-			String breakdown, AtlasLeg atlas, List<String> ways, String cooldown, String spellOption)
-		{
 			this.method = method;
 			this.departure = departure;
 			this.seconds = seconds;
@@ -677,29 +606,23 @@ public final class RoutePlanner
 			this.penalty = penalty;
 			this.cost = seconds + penalty;
 			this.breakdown = breakdown;
-			this.atlas = atlas;
-			this.ways = ways;
-			this.cooldown = cooldown;
-			this.spellOption = spellOption;
 		}
+	}
 
-		/** The journey and directions written from the atlas (sprint T5), or null for a leg not planned on it. */
-		List<JourneyStep> journey;
-		List<JourneyStep> directions;
+	/** A way of making a leg before overhead and learned times, with how its seconds add up. */
+	private static final class Option
+	{
+		final TravelMethod method;
+		final Departure departure;
+		final double seconds;
+		final String breakdown;
 
-		/** This leg, with its journey and directions from the atlas. */
-		Leg withJourney(List<JourneyStep> journey, List<JourneyStep> directions)
+		Option(TravelMethod method, Departure departure, double seconds, String breakdown)
 		{
-			this.journey = journey;
-			this.directions = directions;
-			return this;
-		}
-
-		RouteStop stop(Location to)
-		{
-			final RouteStop stop = new RouteStop(to, method, departure, seconds, needsSupplies, breakdown, atlas, ways,
-				spellOption);
-			return journey == null && directions == null ? stop : stop.withJourney(journey, directions);
+			this.method = method;
+			this.departure = departure;
+			this.seconds = seconds;
+			this.breakdown = breakdown;
 		}
 	}
 
@@ -710,344 +633,26 @@ public final class RoutePlanner
 	}
 
 	/**
-	 * The quickest way from {@code from} (null at the start of the run) to {@code to}: every way the player can use,
-	 * directly or through the house. A teleport a guided test pins ({@link RunConfig#getTestTravel()}) is used
-	 * whenever it can be (cast, or its item or tablet owned), otherwise the rest are (GitHub #2: a Lunar spell on the
-	 * standard book). Methods the player lacks the item or tablet for only win if nothing else is possible. No way at all
-	 * without the atlas.
+	 * The quickest way from {@code from} (null at the start of the run) to {@code to}. The player's chosen
+	 * method is a preference: it's used whenever it can be (cast, or its item or tablet owned), otherwise every
+	 * unlocked method is considered, directly or through the house (GitHub #2: a Lunar spell chosen on the
+	 * standard book). Methods the player lacks the item or tablet for only win if nothing else is possible.
 	 */
 	Leg bestLeg(Location from, Location to)
 	{
-		final AtlasLegs legs = legs();
-		if (legs == null)
-		{
-			return noWay();
-		}
-		final List<Integer> toPlaces = places(to);
-		final Map<Integer, Double> fromPlaces = from == null ? nearby : at(from);
-		if (toPlaces.isEmpty() || from != null && fromPlaces.isEmpty())
-		{
-			return noWay();
-		}
-		final Leg leg = atlasLeg(legs, fromPlaces, toPlaces, to);
-		return leg != null ? leg : missingLeg(legs, to, config.getTestTravel().get(to), unlockedTo(to));
-	}
-
-	/**
-	 * The leg the player would pick among the atlas's options: the quickest, with the walking preference, the travel
-	 * style and Renu as tie-breaks; a guided test's pinned teleport, used directly, whenever an option is it. Null if
-	 * the atlas has no way at all for this player.
-	 */
-	private Leg atlasLeg(AtlasLegs legs, Map<Integer, Double> from, List<Integer> to, Location location)
-	{
-		final TravelMethod chosen = config.getTestTravel().get(location);
+		final TravelMethod chosen = ignoreChoices ? null : config.getTravel().get(to);
 		final boolean chosenUnlocked = chosen != null && access.missingFor(chosen).isEmpty();
-		final TravelAtlas data = atlas.getAtlas();
-		AtlasOption best = null;
-		AtlasTravel.Match bestMatch = null;
-		double bestRank = Double.MAX_VALUE;
-		AtlasOption picked = null;
-		AtlasTravel.Match pickedMatch = null;
-		double pickedRank = Double.MAX_VALUE;
-		// The travel search's items not to carry (T4): the best way without them, else the best way
-		final Set<String> avoid = atlas.getAvoid();
-		AtlasOption avoided = null;
-		AtlasTravel.Match avoidedMatch = null;
-		double avoidedRank = Double.MAX_VALUE;
-		// A pinned teleport can be any way slower, so everything is looked at; otherwise only what could win
-		final double slack = chosenUnlocked ? Double.MAX_VALUE : avoid.isEmpty() ? OPTION_SLACK : AVOID_SLACK;
-		for (AtlasOption option : legs.options(from, to, slack))
+		if (chosenUnlocked)
 		{
-			// Quickest first, and nothing takes more off than Renu's preference: the rest can't win
-			final double floor = option.getSeconds() + TravelTimes.WALK_OVERHEAD - RENU_PREFERENCE;
-			if (floor > bestRank && (!chosenUnlocked || floor > pickedRank))
+			// The player may also have picked how (e.g. through the house portal nexus)
+			final Leg leg = quickest(Collections.singletonList(chosen), from, to, null,
+				config.getTravelHow().get(to));
+			if (leg != null)
 			{
-				break;
-			}
-			final AtlasTravel.Match match = AtlasTravel.match(data, option, location);
-			final double rank = rank(option, match, location);
-			if (!avoid.isEmpty() && carries(legs, option, match, location, avoid))
-			{
-				if (rank < avoidedRank)
-				{
-					avoided = option;
-					avoidedMatch = match;
-					avoidedRank = rank;
-				}
-				continue;
-			}
-			if (rank < bestRank)
-			{
-				best = option;
-				bestMatch = match;
-				bestRank = rank;
-			}
-			if (chosenUnlocked && match.getMethod() == chosen && match.getDeparture() == Departure.DIRECT
-				&& rank < pickedRank)
-			{
-				picked = option;
-				pickedMatch = match;
-				pickedRank = rank;
+				return leg;
 			}
 		}
-		if (picked != null)
-		{
-			return atlasLeg(legs, picked, pickedMatch);
-		}
-		if (best == null && avoided != null)
-		{
-			return atlasLeg(legs, avoided, avoidedMatch);
-		}
-		return best == null ? null : atlasLeg(legs, best, bestMatch);
-	}
 
-	/** Whether an option needs carried any of what the travel search asked the route not to carry ({@link Footprint}). */
-	private boolean carries(AtlasLegs legs, AtlasOption option, AtlasTravel.Match match, Location to, Set<String> avoid)
-	{
-		for (String key : Footprint.of(atlasLeg(legs, option, match).stop(to), config, access, holdings))
-		{
-			if (avoid.contains(key))
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/** What the player would weigh an option by: its seconds and overhead, with the preferences and style. */
-	private double rank(AtlasOption option, AtlasTravel.Match match, Location to)
-	{
-		final boolean walking = match.getDeparture() == Departure.WALK;
-		final double seconds = option.getSeconds() + (walking ? TravelTimes.WALK_OVERHEAD : TravelTimes.LEG_OVERHEAD);
-		if (walking)
-		{
-			return seconds;
-		}
-		final double style = config.getTravelStyle() == TravelStyle.FASTEST ? 0
-			: stylePenalty(config.getTravelStyle(), match.getMethod() != null
-			? cost(new Leg(match.getMethod(), match.getDeparture(), 0, false, ""), to) : atlasCost(option, to));
-		return seconds + preference(option, match) + teleportPreference() + style;
-	}
-
-	/**
-	 * Renu from a pad needs no runes and no whistle charge, so it wins a near tie (elzerma: the run back to Kastori's pad
-	 * is short); a whistle flight is weighed by its time alone (see {@link #RENU_PREFERENCE}).
-	 */
-	private static double preference(AtlasOption option, AtlasTravel.Match match)
-	{
-		if (option.getTeleport() != null && option.getTeleport().getType().equals("QUETZAL_WHISTLE"))
-		{
-			return 0;
-		}
-		final boolean renu = match.getDeparture() == Departure.RENU
-			|| option.getKind() == AtlasOption.Kind.HOP && option.getHop().getType().equals("QUETZAL");
-		return renu ? -RENU_PREFERENCE : 0;
-	}
-
-	/**
-	 * The planner's leg for an atlas option, with its overhead, the way described if it's only the atlas's, and what it
-	 * uses that the player can turn off (the Run tab's "Don't use ...").
-	 */
-	private Leg atlasLeg(AtlasLegs legs, AtlasOption option, AtlasTravel.Match match)
-	{
-		final boolean walking = match.getDeparture() == Departure.WALK;
-		final double overhead = walking ? TravelTimes.WALK_OVERHEAD : TravelTimes.LEG_OVERHEAD;
-		final AtlasLeg described = match.getDeparture() == Departure.ATLAS
-			? AtlasTravel.leg(atlas.getAtlas(), option, holdings, this::owns) : null;
-		final TravelAtlas.Jump teleport = option.getTeleport();
-		final String cooldown = teleport != null && AtlasWays.family(teleport) == TravelFamily.COOLDOWN
-			? teleport.getType() : null;
-		// Picked on the spell's or tablet's right-click: its other place (Seers'), Outside to a house's portal, or Inside
-		// into a house set to teleport outside
-		final String spellOption = option.getKind() == AtlasOption.Kind.HOUSE ? houseInOption()
-			: AtlasTravel.spellOption(teleport);
-		final Leg leg = new Leg(match.getMethod(), match.getDeparture(), option.getSeconds() + overhead, false,
-			walking ? 0 : preference(option, match), legs.breakdown(option) + " + overhead " + round(overhead), described,
-			AtlasWays.keys(atlas.getAtlas(), option), cooldown, spellOption);
-		if (walking)
-		{
-			// A walk can still take a boat on the way, e.g. Rimmington's ship to Corsair Cove and the rowboat to Anglers'
-			// Retreat (sprint 1c): its rides are steps as for any journey
-			final List<JourneyStep> rides = AtlasTravel.journey(atlas.getAtlas(), option);
-			return rides.isEmpty() ? leg : leg.withJourney(rides, Collections.emptyList());
-		}
-		// The journey from the atlas whether or not it's one of the plugin's methods (sprint T5); out of the house's
-		// portal after a spirit tree into it, which the atlas has no step for
-		final List<JourneyStep> journey = new ArrayList<>();
-		if (match.getDeparture() == Departure.TREE_HOUSE_PORTAL)
-		{
-			journey.add(JourneyStep.LEAVE_HOUSE);
-		}
-		journey.addAll(described != null ? described.getRides() : AtlasTravel.journey(atlas.getAtlas(), option));
-		return leg.withJourney(journey, AtlasTravel.directions(atlas.getAtlas(), option));
-	}
-
-	/** What an option the plugin doesn't know as one of its methods costs besides time, for the travel styles. */
-	private Cost atlasCost(AtlasOption option, Location to)
-	{
-		switch (option.getKind())
-		{
-			case WALK:
-			case HOP:
-			case TREE_HOUSE:
-				return Cost.FREE;
-			case HOUSE:
-				return capeHome() ? Cost.FREE : Cost.HOUSE;
-			default:
-				final TravelAtlas data = atlas.getAtlas();
-				final TravelAtlas.Jump teleport = option.getTeleport();
-				final Spell spell = AtlasLinks.spell(data, teleport);
-				if (spell != null)
-				{
-					return SupplyCalculator.usesTablet(spell, to, config, access, holdings) ? Cost.TABLET : Cost.RUNES;
-				}
-				final TravelItem item = AtlasTravel.item(data, teleport, this::owns);
-				if (item != null)
-				{
-					return isLimited(item, AtlasTravel.daily(data, teleport)) ? Cost.CHARGES : Cost.FREE;
-				}
-				return teleport.isConsumable() ? Cost.TABLET : Cost.FREE;
-		}
-	}
-
-	/** The atlas's legs for this player now, or null without the atlas. */
-	private AtlasLegs legs()
-	{
-		if (atlas == null)
-		{
-			return null;
-		}
-		// Rebuilt once an item, a daily teleport or a cooldown teleport is found to run out partway, so it's ruled out;
-		// until then the same as every other plan and question for this player, so shared
-		final int version = (usedUp.size() * 100 + usedUpToday.size()) * 10 + cooldownsUsed.size();
-		if (atlasLegs == null || atlasLegsFor != version)
-		{
-			atlasLegs = version == 0
-				? atlas.freshLegs(new Object[]{config, access, holdings, poh}, this::newLegs) : newLegs();
-			atlasLegsFor = version;
-		}
-		return atlasLegs;
-	}
-
-	/** The atlas's legs for this player as they are in this plan (what's used up so far, the house). */
-	private AtlasLegs newLegs()
-	{
-		final boolean trees = access.isMet(Requirement.unlock(Unlock.SPIRIT_TREES));
-		final Double teleportIn = canTeleportHome() ? houseTeleportSeconds() + TravelTimes.HOUSE_WALK : null;
-		final AtlasHouse house = AtlasHouse.of(atlas.getAtlas(), atlas.getAccount(), poh, teleportIn, trees);
-		return new AtlasLegs(atlas.getAtlas(), atlas.getAccount(), house, this::teleportExtra);
-	}
-
-	/**
-	 * The plugin's own rules for its items and spells, for the atlas's teleports: an item needs a charge to spare and
-	 * a use left today, and isn't used up earlier in this run; a spell needs casting (levels, quests, a spellbook it
-	 * can get to), and costs a spellbook swap off its book. Null if the player can't use it.
-	 */
-	private Double teleportExtra(TravelAtlas.Jump teleport)
-	{
-		if (cooldownsUsed.contains(teleport.getType()))
-		{
-			return null;
-		}
-		final TravelAtlas data = atlas.getAtlas();
-		final Spell spell = AtlasLinks.spell(data, teleport);
-		if (spell != null && teleport.getType().equals("TELEPORTATION_SPELL"))
-		{
-			return access.canCast(spell, config.isSwitchSpellbooks()) ? castSwap(spell) : null;
-		}
-		if (!AtlasLinks.items(data, teleport).isEmpty())
-		{
-			if (!owns(AtlasTravel.item(data, teleport, this::owns)))
-			{
-				return null;
-			}
-			final TravelMethod daily = AtlasTravel.daily(data, teleport);
-			if (daily != null && (!startCharges.hasUseToday(daily) || usedUpToday.contains(daily)))
-			{
-				return null;
-			}
-		}
-		return 0.0;
-	}
-
-	/** Switching spellbook to cast a spell: none on its book, one Spellbook Swap on Lunar, or two altar trips. */
-	private double castSwap(Spell spell)
-	{
-		if (access.isOnSpellbook(spell))
-		{
-			return 0;
-		}
-		return access.needsLunarSwap(spell) ? TravelTimes.TELEPORT : SPELLBOOK_SWAP;
-	}
-
-	/** A stop's patches in this run (all its patches if it has none in the run) as atlas places. */
-	private List<Integer> places(Location location)
-	{
-		return places.computeIfAbsent(location, l ->
-		{
-			final List<Integer> found = new ArrayList<>();
-			final boolean inRun = patches.stream().anyMatch(p -> p.getLocation() == l);
-			for (Patch patch : inRun ? patches : java.util.Arrays.asList(Patch.values()))
-			{
-				final TravelAtlas.Place place = patch.getLocation() == l ? atlas.getAtlas().patchPlace(patch.name()) : null;
-				if (place != null && !found.contains(place.getId()))
-				{
-					found.add(place.getId());
-				}
-			}
-			return found;
-		});
-	}
-
-	/** At a stop: its places, nothing to walk first (the player finishes at whichever patch suits the next leg). */
-	private Map<Integer, Double> at(Location location)
-	{
-		final Map<Integer, Double> from = new HashMap<>();
-		for (int place : places(location))
-		{
-			from.put(place, 0.0);
-		}
-		return from;
-	}
-
-	/** A bank the atlas knows is within {@link #FIRST_LEG_TILES} of where the player stands. */
-	static boolean bankNear(RouteAtlas atlas, WorldPoint tile)
-	{
-		for (TravelAtlas.Place place : atlas.getAtlas().getPlaces())
-		{
-			final WorldPoint p = place.getPoint();
-			if (place.getKind() == TravelAtlas.Kind.BANK && p.getPlane() == tile.getPlane()
-				&& Math.max(Math.abs(p.getX() - tile.getX()), Math.abs(p.getY() - tile.getY())) <= FIRST_LEG_TILES)
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/** The atlas's places near where the player stands, with the seconds to walk there (straight-line tiles). */
-	private Map<Integer, Double> nearbyPlaces(WorldPoint tile)
-	{
-		if (tile == null || atlas == null)
-		{
-			return Collections.emptyMap();
-		}
-		final Map<Integer, Double> found = new HashMap<>();
-		for (TravelAtlas.Place place : atlas.getAtlas().getPlaces())
-		{
-			final WorldPoint p = place.getPoint();
-			final int tiles = Math.max(Math.abs(p.getX() - tile.getX()), Math.abs(p.getY() - tile.getY()));
-			if (p.getPlane() == tile.getPlane() && tiles <= FIRST_LEG_TILES)
-			{
-				found.put(place.getId(), tiles * SECONDS_PER_TILE);
-			}
-		}
-		return found;
-	}
-
-	/** Every travel method to a stop whose requirements are met. */
-	private List<TravelMethod> unlockedTo(Location to)
-	{
 		final List<TravelMethod> candidates = new ArrayList<>();
 		for (TravelMethod method : TravelMethod.values())
 		{
@@ -1056,42 +661,40 @@ public final class RoutePlanner
 				candidates.add(method);
 			}
 		}
-		return candidates;
-	}
+		Leg walk = null;
+		final Integer tiles = from == null ? null
+			: TravelTimes.walkTiles(from, to, access.isKnown() ? access.level(Skill.AGILITY) : 0);
+		if (tiles != null)
+		{
+			final double estimate = tiles * SECONDS_PER_TILE + TravelTimes.WALK_OVERHEAD;
+			final double seconds = learned.adjust(from, to, null, Departure.WALK, estimate);
+			walk = new Leg(null, Departure.WALK, seconds, false, "walk " + tiles + " tiles " + round(tiles
+				* SECONDS_PER_TILE) + " + overhead " + round(TravelTimes.WALK_OVERHEAD) + learnedNote(seconds, estimate));
+		}
+		final Leg best = quickest(candidates, from, to, walk, null);
+		if (best != null)
+		{
+			return best;
+		}
 
-	/**
-	 * Nothing usable: the pinned method, or the quickest unlocked one, for the supply list to ask for, timed on the atlas
-	 * from where it lands; or no way at all.
-	 */
-	private Leg missingLeg(AtlasLegs legs, Location to, TravelMethod chosen, List<TravelMethod> candidates)
-	{
+		// Nothing usable: take the chosen method, or the quickest unlocked one, and let the supply list ask for it
 		Leg fallback = null;
 		for (TravelMethod method : candidates)
 		{
-			// Only suggest something the player could actually get: a spell they can't cast needs a tablet to buy, and
-			// an ironman can't buy one (elzerma: Harmony Island planned by a tablet they can't get). A tablet already
-			// held, group storage included, was planned as owned before this
+			// Only suggest something the player could actually get: a spell they can't cast needs a tablet to buy
 			final Spell spell = method.getSpell();
-			if (method.getKind() == TravelKind.SPELL && !access.canCast(spell, config.isSwitchSpellbooks())
-				&& (!spell.hasTablet() || access.isIronman()))
+			if (method.getKind() == TravelKind.SPELL && !access.canCast(spell) && !spell.hasTablet())
 			{
 				continue;
 			}
-			// Spirit trees and fairy rings aren't something to bring; nor is anything the player turned off
-			if (method.getKind() == TravelKind.SPIRIT_TREE || method.getKind() == TravelKind.FAIRY_RING
-				|| !config.isOn(family(method)))
+			// Spirit trees and fairy rings aren't something to bring
+			if (method.getKind() == TravelKind.SPIRIT_TREE || method.getKind() == TravelKind.FAIRY_RING)
 			{
 				continue;
 			}
-			final AtlasOption walk = landingWalk(legs, method, to);
-			if (walk == null)
-			{
-				continue;
-			}
-			final double seconds = baseSeconds(method) + walk.getSeconds() + TravelTimes.LEG_OVERHEAD;
-			final Leg leg = new Leg(method, Departure.DIRECT, seconds, true, MISSING_PENALTY, "not owned yet: "
-				+ method.getDisplayName() + " " + round(baseSeconds(method)) + " + " + legs.breakdown(walk) + " + overhead "
-				+ round(TravelTimes.LEG_OVERHEAD));
+			final double seconds = baseSeconds(method) + walkSeconds(method) + TravelTimes.LEG_OVERHEAD;
+			final Leg leg = new Leg(method, Departure.DIRECT, seconds, true, MISSING_PENALTY,
+				"not owned yet: " + describe(method) + " + overhead " + round(TravelTimes.LEG_OVERHEAD));
 			if (method == chosen)
 			{
 				return leg;
@@ -1101,75 +704,195 @@ public final class RoutePlanner
 				fallback = leg;
 			}
 		}
-		return fallback != null ? fallback : noWay();
+		return fallback != null ? fallback : new Leg(null, Departure.NONE, 0, false, NO_WAY_PENALTY, "no way there");
 	}
 
-	/** No way there: last in the ordering, if it can be. */
-	private static Leg noWay()
+	/**
+	 * The leg using these methods (or {@code best}, e.g. a walk) that the player would pick: the quickest, with
+	 * the walking preference and the travel style as tie-breaks. Null if there's none.
+	 *
+	 * @param how only legs that start this way (e.g. through the nexus), or null for any
+	 */
+	private Leg quickest(List<TravelMethod> methods, Location from, Location to, Leg best, Departure how)
 	{
-		return new Leg(null, Departure.NONE, 0, false, NO_WAY_PENALTY, "no way there");
-	}
-
-	/** The atlas's way from where one of the plugin's own methods lands to the stop's patches; null if there's none. */
-	private AtlasOption landingWalk(AtlasLegs legs, TravelMethod method, Location to)
-	{
-		final WorldPoint landing = AtlasLinks.landing(method);
-		AtlasOption best = null;
-		for (TravelAtlas.Place place : atlas.getAtlas().getPlaces())
+		double bestRank = best == null ? Double.MAX_VALUE : best.seconds;
+		for (TravelMethod method : methods)
 		{
-			if (!AtlasLinks.sameLanding(place.getPoint(), landing))
+			for (Option option : options(method, from))
 			{
-				continue;
-			}
-			for (int target : places(to))
-			{
-				final AtlasOption walk = legs.walk(place.getId(), target);
-				if (walk != null && (best == null || walk.getSeconds() < best.getSeconds()))
+				if (how != null && option.departure != how)
 				{
-					best = walk;
+					continue;
+				}
+				// The player's own times include the overhead, so the estimate they're blended with does too
+				final double estimate = option.seconds + TravelTimes.LEG_OVERHEAD;
+				final double seconds = learned.adjust(from, to, option.method, option.departure, estimate);
+				// A whistle flight spends a charge, Renu from a pad doesn't (elzerma: run back to the Kastori pad for Renu)
+				// and needs no runes either, so it wins a tie (elzerma: the run back to Kastori's pad is short)
+				final double charge = option.method.getKind() == TravelKind.QUETZAL && option.departure == Departure.DIRECT
+					? WHISTLE_CHARGE_PENALTY : option.departure == Departure.RENU ? -RENU_PREFERENCE : 0;
+				final Leg leg = new Leg(option.method, option.departure, seconds, false, charge, option.breakdown
+					+ " + overhead " + round(TravelTimes.LEG_OVERHEAD) + learnedNote(seconds, estimate));
+				final double rank = seconds + charge + teleportPreference() + stylePenalty(leg, to);
+				if (rank < bestRank)
+				{
+					best = leg;
+					bestRank = rank;
 				}
 			}
 		}
 		return best;
 	}
 
-	/** The Travel tab family one of the plugin's own methods would be suggested under, when nothing else gets there. */
-	private TravelFamily family(TravelMethod method)
+	/** Every usable way of travelling with this method from here, before overhead. */
+	private List<Option> options(TravelMethod method, Location from)
 	{
+		final List<Option> options = new ArrayList<>();
+		final double walk = walkSeconds(method);
+		final String landing = describe(method);
+		final boolean house = canTeleportHome();
+		final double toHouse = houseTeleportSeconds();
+		final double viaHouse = toHouse + (poh.isTeleportOutside() ? TravelTimes.HOUSE_DOOR : 0)
+			+ TravelTimes.HOUSE_WALK;
+		final String viaHouseText = "house " + round(viaHouse);
+		// Into the house by the spirit tree by the last stop (issue #16): every spirit tree offers "Your house" once
+		// one grows in the house. It lands by the house's tree in the garden, beside the portal (estimate)
+		final Integer treeWalk = from == null || !poh.isSpiritTree()
+			|| !access.isMet(Requirement.unlock(Unlock.SPIRIT_TREES)) ? null : spiritTreeWalk(from);
+		final double byTree = treeWalk == null ? 0 : treeWalk * SECONDS_PER_TILE + TravelTimes.SPIRIT_TREE;
+		final String byTreeText = treeWalk == null ? "" : "to the tree " + treeWalk + " tiles "
+			+ round(treeWalk * SECONDS_PER_TILE) + " + tree to the house " + round(TravelTimes.SPIRIT_TREE);
+		// From the garden into the house, as when Teleport to House lands outside
+		final double treeInside = byTree + TravelTimes.HOUSE_DOOR + TravelTimes.HOUSE_WALK;
+		final String treeInsideText = byTreeText + " + indoors " + round(TravelTimes.HOUSE_DOOR + TravelTimes.HOUSE_WALK);
+
 		switch (method.getKind())
 		{
 			case SPELL:
-				if (method.getSpell() == Spell.LUMBRIDGE_HOME_TELEPORT)
+				if (canTeleport(method.getSpell()))
 				{
-					return TravelFamily.COOLDOWN;
+					final double swap = spellbookSwap(method.getSpell());
+					options.add(new Option(method, Departure.DIRECT, baseSeconds(method) + walk + swap,
+						"cast " + round(baseSeconds(method)) + (swap > 0 ? " + spellbook swap " + round(swap) : "")
+							+ " + " + landing));
 				}
-				// A spell the player can't cast is suggested as its tablet
-				return access.canCast(method.getSpell(), config.isSwitchSpellbooks()) ? TravelFamily.SPELLS
-					: TravelFamily.TABLETS;
-			case TABLET:
-				return TravelFamily.TABLETS;
+				break;
 			case HOUSE_PORTAL:
-				return TravelFamily.HOUSE;
+				if (house)
+				{
+					final double door = poh.isTeleportOutside() ? 0 : TravelTimes.HOUSE_DOOR;
+					options.add(new Option(method, Departure.DIRECT, toHouse + door + walk,
+						"house " + round(toHouse + door) + " + " + landing));
+				}
+				if (treeWalk != null)
+				{
+					options.add(new Option(method, Departure.TREE_HOUSE_PORTAL, byTree + TravelTimes.HOUSE_WALK + walk,
+						byTreeText + " + to the portal " + round(TravelTimes.HOUSE_WALK) + " + " + landing));
+				}
+				break;
+			case FAIRY_RING:
+				if (hasFairyRingStaff())
+				{
+					if (poh.isFairyRing() && house)
+					{
+						options.add(new Option(method, Departure.POH_FAIRY_RING, viaHouse + TravelTimes.FAIRY_RING + walk,
+							viaHouseText + " + ring " + round(TravelTimes.FAIRY_RING) + " + " + landing));
+					}
+					if (poh.isFairyRing() && treeWalk != null)
+					{
+						options.add(new Option(method, Departure.TREE_HOUSE_FAIRY_RING,
+							treeInside + TravelTimes.FAIRY_RING + walk,
+							treeInsideText + " + ring " + round(TravelTimes.FAIRY_RING) + " + " + landing));
+					}
+					// No unnamed "some ring nearby": only rings the player has a known way to reach. The chosen way
+					// is a preference: if it can't be used, Auto picks from the rest. The ring by the last stop is
+					// always considered, since it needs nothing.
+					final FairyRingAccess chosen = config.getFairyRingWay();
+					final boolean chosenUsable = chosen != null && reachRing(chosen, from) != null;
+					for (FairyRingAccess way : FairyRingAccess.values())
+					{
+						final boolean allowed = way == FairyRingAccess.NEARBY || !chosenUsable || way == chosen;
+						final Double reach = allowed ? reachRing(way, from) : null;
+						if (reach != null)
+						{
+							options.add(new Option(method, Departure.of(way), reach + TravelTimes.FAIRY_RING + walk,
+								"to the ring " + round(reach) + " + ring " + round(TravelTimes.FAIRY_RING) + " + " + landing));
+						}
+					}
+				}
+				break;
+			case SPIRIT_TREE:
+				final Integer nearTree = from == null ? null : spiritTreeWalk(from);
+				if (nearTree != null)
+				{
+					options.add(new Option(method, Departure.DIRECT,
+						nearTree * SECONDS_PER_TILE + TravelTimes.SPIRIT_TREE + walk, "to the tree " + nearTree
+						+ " tiles " + round(nearTree * SECONDS_PER_TILE) + " + tree " + round(TravelTimes.SPIRIT_TREE)
+						+ " + " + landing));
+				}
+				if (poh.isSpiritTree() && house)
+				{
+					options.add(new Option(method, Departure.POH_SPIRIT_TREE, viaHouse + TravelTimes.SPIRIT_TREE + walk,
+						viaHouseText + " + tree " + round(TravelTimes.SPIRIT_TREE) + " + " + landing));
+				}
+				break;
 			case BALLOON:
-				return TravelFamily.GLIDERS;
+				// Only from a stop with a basket by it (the Grand Tree after Gnome Stronghold); one normal log a flight
+				final Integer basketWalk = from == null ? null : TravelTimes.balloonTiles(from);
+				if (basketWalk != null)
+				{
+					options.add(new Option(method, Departure.DIRECT,
+						basketWalk * SECONDS_PER_TILE + TravelTimes.BALLOON + walk, "to the basket " + basketWalk
+						+ " tiles " + round(basketWalk * SECONDS_PER_TILE) + " + balloon " + round(TravelTimes.BALLOON)
+						+ " + " + landing));
+				}
+				break;
 			default:
-				// Jewellery, capes, diary items, the quetzal whistle and other teleport items
-				return TravelFamily.TELEPORT_ITEMS;
+				if (method.getItem() != null && owns(method.getItem()) && startCharges.hasUseToday(method)
+					&& !usedUpToday.contains(method))
+				{
+					options.add(new Option(method, Departure.DIRECT, baseSeconds(method) + walk,
+						"teleport " + round(baseSeconds(method)) + " + " + landing));
+				}
+				break;
 		}
+
+		// From one Varlamore stop to another: back to that stop's landing pad, then Renu (no whistle charge)
+		final Integer padWalk = from == null || from == method.getDestination() ? null : TravelTimes.renuPadTiles(from);
+		if (method.getKind() == TravelKind.QUETZAL && padWalk != null && renuReady(from))
+		{
+			options.add(new Option(method, Departure.RENU, padWalk * SECONDS_PER_TILE + TravelTimes.QUETZAL + walk,
+				"back to the pad " + padWalk + " tiles " + round(padWalk * SECONDS_PER_TILE) + " + Renu "
+					+ round(TravelTimes.QUETZAL) + " + " + landing));
+		}
+
+		final boolean nexus = method.getNexus() != null && poh.getNexusDestinations().contains(method.getNexus());
+		if (house && nexus)
+		{
+			options.add(new Option(method, Departure.POH_NEXUS, viaHouse + TravelTimes.TELEPORT + walk,
+				viaHouseText + " + nexus " + round(TravelTimes.TELEPORT) + " + " + landing));
+		}
+		if (treeWalk != null && nexus)
+		{
+			options.add(new Option(method, Departure.TREE_HOUSE_NEXUS, treeInside + TravelTimes.TELEPORT + walk,
+				treeInsideText + " + nexus " + round(TravelTimes.TELEPORT) + " + " + landing));
+		}
+		final boolean box = method.getJewelleryBox() != null && poh.getJewelleryBox() != null
+			&& poh.getJewelleryBox().includes(method.getJewelleryBox());
+		if (house && box)
+		{
+			options.add(new Option(method, Departure.POH_JEWELLERY_BOX, viaHouse + TravelTimes.TELEPORT + walk,
+				viaHouseText + " + jewellery box " + round(TravelTimes.TELEPORT) + " + " + landing));
+		}
+		if (treeWalk != null && box)
+		{
+			options.add(new Option(method, Departure.TREE_HOUSE_JEWELLERY_BOX, treeInside + TravelTimes.TELEPORT + walk,
+				treeInsideText + " + jewellery box " + round(TravelTimes.TELEPORT) + " + " + landing));
+		}
+		return options;
 	}
 
-	/**
-	 * The plugin's own rules for its items and spells before anything is used, as the planner applies them: for the
-	 * Travel tab, which says which ways are ready (TravelWays).
-	 */
-	static AtlasLegs.TeleportCheck startRules(RunConfig config, AccessSnapshot access, Holdings holdings, PohSetup poh,
-		RouteAtlas atlas)
-	{
-		return new RoutePlanner(config, access, holdings, poh, atlas)::teleportExtra;
-	}
-
-	/** The plugin's timing for using one of its own methods, before the walk from where it lands. */
-	private static double baseSeconds(TravelMethod method)
+	static double baseSeconds(TravelMethod method)
 	{
 		switch (method.getKind())
 		{
@@ -1180,7 +903,7 @@ public final class RoutePlanner
 			case HOUSE_PORTAL:
 				return TravelTimes.TELEPORT;
 			case QUETZAL:
-				// Arriving by quetzal directly means the whistle
+				// Arriving by quetzal directly means the whistle; Renu from a pad is its own option below
 				return TravelTimes.QUETZAL_WHISTLE;
 			case FAIRY_RING:
 				return TravelTimes.FAIRY_RING;
@@ -1193,35 +916,77 @@ public final class RoutePlanner
 		}
 	}
 
+	/** From where the method lands to the patch: the measured walk plus any ride or ladder. */
+	private static double walkSeconds(TravelMethod method)
+	{
+		return TravelTimes.tiles(method) * SECONDS_PER_TILE + TravelTimes.extraSeconds(method);
+	}
+
+	/** e.g. "56 tiles 17" or "100 tiles 30 + 40 more": the part of a leg after landing. */
+	private static String describe(TravelMethod method)
+	{
+		final int tiles = TravelTimes.tiles(method);
+		final double extra = TravelTimes.extraSeconds(method);
+		return tiles + " tiles " + round(tiles * SECONDS_PER_TILE) + (extra > 0 ? " + " + round(extra) + " more" : "");
+	}
+
 	private static String round(double seconds)
 	{
 		return String.valueOf(Math.round(seconds));
 	}
 
-	/**
-	 * Into the house by a cape, a tablet, or the spell (switching spellbook first if it's another book). A cape lands
-	 * as the house is set, so into a house set to teleport outside it's in through the door; the spell and its tablet
-	 * pick Inside on their right-click instead.
-	 */
+	private static String learnedNote(double seconds, double estimate)
+	{
+		return Math.abs(seconds - estimate) < 0.5 ? "" : " (your times: " + round(seconds) + ")";
+	}
+
+	/** Teleport to House by a cape, a tablet, or the spell (switching spellbook first if it's another book). */
 	private double houseTeleportSeconds()
 	{
-		if (capeHome())
+		if (owns(TravelItem.CONSTRUCTION_CAPE) || owns(TravelItem.MAX_CAPE))
 		{
-			return TravelTimes.ITEM_TELEPORT + (access.isHouseTeleportOutside() ? TravelTimes.HOUSE_DOOR : 0);
+			return TravelTimes.ITEM_TELEPORT;
 		}
 		return TravelTimes.TELEPORT + spellbookSwap(Spell.TELEPORT_TO_HOUSE);
 	}
 
-	/** "Inside", to pick on Teleport to House's right-click into a house set to teleport outside; null by a cape. */
-	private String houseInOption()
+	/** Seconds to get to a fairy ring this way, or null if the player can't. */
+	private Double reachRing(FairyRingAccess way, Location from)
 	{
-		return access.isHouseTeleportOutside() && !capeHome() ? "Inside" : null;
+		final double walk = way.getTiles() * SECONDS_PER_TILE;
+		if (way == FairyRingAccess.NEARBY)
+		{
+			final Integer tiles = from == null ? null : TravelTimes.fairyRingTiles(from);
+			return tiles == null ? null : tiles * SECONDS_PER_TILE;
+		}
+		for (TravelItem item : way.getItems())
+		{
+			// Owning isn't always enough: the quest point cape also needs every quest done
+			if (owns(item) && access.missing(item.getRequirements()).isEmpty())
+			{
+				return TravelTimes.ITEM_TELEPORT + walk;
+			}
+		}
+		return null;
 	}
 
-	/** A construction cape or max cape gets the player home without a tablet or runes. */
-	private boolean capeHome()
+	/** Renu (Twilight's Promise) can fly from the pad by this stop; two of the pads have to be built first. */
+	private boolean renuReady(Location from)
 	{
-		return owns(TravelItem.CONSTRUCTION_CAPE) || owns(TravelItem.MAX_CAPE);
+		return access.isMet(Requirement.quest(Quest.TWILIGHTS_PROMISE))
+			&& (from != Location.KASTORI || access.isMet(Requirement.unlock(Unlock.QUETZAL_KASTORI)))
+			&& (from != Location.LOCUS_OASIS || access.isMet(Requirement.unlock(Unlock.QUETZAL_COLOSSAL_WYRM)));
+	}
+
+	private Integer spiritTreeWalk(Location from)
+	{
+		final Integer tiles = TravelTimes.spiritTreeTiles(from);
+		final Unlock planted = TravelTimes.plantedSpiritTree(from);
+		if (tiles == null || (planted != null && !access.isMet(Requirement.unlock(planted))))
+		{
+			return null;
+		}
+		return tiles;
 	}
 
 	/**
@@ -1231,22 +996,33 @@ public final class RoutePlanner
 	private double spellbookSwap(Spell spell)
 	{
 		final boolean tablet = spell.hasTablet() && holdings.count(spell.getTabletItemId()) > 0;
-		return tablet ? 0 : castSwap(spell);
+		if (tablet || access.isOnSpellbook(spell))
+		{
+			return 0;
+		}
+		// On Lunar, Spellbook Swap is one more cast; otherwise it's two trips to the house altar
+		return access.needsLunarSwap(spell) ? TravelTimes.TELEPORT : SPELLBOOK_SWAP;
 	}
 
 	private boolean canTeleport(Spell spell)
 	{
-		return access.canCast(spell, config.isSwitchSpellbooks())
-			|| (spell.hasTablet() && holdings.count(spell.getTabletItemId()) > 0);
+		return access.canCast(spell) || (spell.hasTablet() && holdings.count(spell.getTabletItemId()) > 0);
 	}
 
 	/** Teleport to House by spell, tablet, construction cape or max cape. */
 	boolean canTeleportHome()
 	{
-		return canTeleport(Spell.TELEPORT_TO_HOUSE) || capeHome();
+		return canTeleport(Spell.TELEPORT_TO_HOUSE) || owns(TravelItem.CONSTRUCTION_CAPE) || owns(TravelItem.MAX_CAPE);
 	}
 
-	/** What a leg costs besides time, for the travel styles. */
+	private boolean hasFairyRingStaff()
+	{
+		return (access.isKnown()
+			&& access.isMet(Requirement.diary(AchievementDiary.LUMBRIDGE_DRAYNOR, AchievementDiary.Tier.ELITE)))
+			|| holdings.countAny(SupplyItems.FAIRY_RING_STAFFS) > 0;
+	}
+
+	/** What a leg costs besides time, for the Auto (best) styles. */
 	enum Cost
 	{
 		FREE,
@@ -1260,17 +1036,16 @@ public final class RoutePlanner
 
 	/** Seconds a style adds to ways it doesn't favour, so those win only when clearly quicker. */
 	static final double STYLE_PENALTY = 15;
-	/**
-	 * How much slower than the quickest an atlas option can be and still be picked: the difference in overhead between
-	 * a walk and the rest, and every preference (the style, prefer walking, Renu) at once.
-	 */
-	static final double OPTION_SLACK = TravelTimes.LEG_OVERHEAD - TravelTimes.WALK_OVERHEAD + STYLE_PENALTY
-		+ PREFER_WALKING_SECONDS + RENU_PREFERENCE + 1;
-	/**
-	 * How much slower a way can be and still be taken to leave an item at home for the travel search (T4): a slot is
-	 * worth no more than the bank visit it saves, and none takes two minutes.
-	 */
-	static final double AVOID_SLACK = 120;
+
+	/** Extra cost of a leg under the chosen Auto (best) style; 0 for Fastest. */
+	private double stylePenalty(Leg leg, Location to)
+	{
+		if (leg.method == null || config.getTravelStyle() == TravelStyle.FASTEST)
+		{
+			return 0;
+		}
+		return stylePenalty(config.getTravelStyle(), cost(leg, to));
+	}
 
 	static double stylePenalty(TravelStyle style, Cost cost)
 	{
@@ -1280,6 +1055,10 @@ public final class RoutePlanner
 				return cost == Cost.FREE ? 0 : STYLE_PENALTY;
 			case SAVE_CHARGES:
 				return cost == Cost.CHARGES ? STYLE_PENALTY : 0;
+			case FEWEST_ITEMS:
+				// A tablet or a charged item is one more thing per stop; runes and the house tab are shared
+				return cost == Cost.TABLET || cost == Cost.CHARGES ? STYLE_PENALTY
+					: cost == Cost.RUNES || cost == Cost.HOUSE ? STYLE_PENALTY / 3 : 0;
 			default:
 				return 0;
 		}
@@ -1287,14 +1066,15 @@ public final class RoutePlanner
 
 	private Cost cost(Leg leg, Location to)
 	{
-		// Into the house by a spirit tree costs nothing (issue #16), nor does Renu from a pad (no whistle charge)
-		if (leg.departure.isByTree() || leg.departure == Departure.RENU)
+		final boolean capeHome = owns(TravelItem.CONSTRUCTION_CAPE) || owns(TravelItem.MAX_CAPE);
+		// Into the house by a spirit tree costs nothing (issue #16)
+		if (leg.departure.isByTree())
 		{
 			return Cost.FREE;
 		}
 		if (leg.departure.isViaHouse() || leg.method.getKind() == TravelKind.HOUSE_PORTAL)
 		{
-			return capeHome() ? Cost.FREE : Cost.HOUSE;
+			return capeHome ? Cost.FREE : Cost.HOUSE;
 		}
 		if (leg.departure.getFairyRingAccess() != null)
 		{
@@ -1314,23 +1094,18 @@ public final class RoutePlanner
 	private boolean isLimited(TravelItem item, TravelMethod method)
 	{
 		return ChargeBudget.held(item, holdings) != null || ChargeBudget.chargesUnknown(item, holdings)
-			|| method != null && ChargeBudget.leftToday(method, holdings) != null;
+			|| ChargeBudget.leftToday(method, holdings) != null;
 	}
 
 	/** Held, with a charge to spare, and not already used up earlier in this run. */
 	private boolean owns(TravelItem item)
 	{
-		return item != null && holdings.countAny(item.getItemIds()) > 0 && startCharges.hasCharge(item)
-			&& !usedUp.contains(item);
+		return holdings.countAny(item.getItemIds()) > 0 && startCharges.hasCharge(item) && !usedUp.contains(item);
 	}
 
 	/** The charged item a leg uses up a charge of, or null (spells, walking, the house, unlimited items). */
 	private TravelItem itemUsed(Leg leg)
 	{
-		if (leg.atlas != null)
-		{
-			return leg.atlas.getItem();
-		}
 		if (leg.method == null)
 		{
 			return null;
@@ -1353,43 +1128,26 @@ public final class RoutePlanner
 		return null;
 	}
 
-	/** The daily-limited teleport a leg uses one of today's uses of, or null. */
-	private static TravelMethod dailyUsed(Leg leg)
-	{
-		if (leg.atlas != null)
-		{
-			return leg.atlas.getDaily();
-		}
-		return leg.departure == Departure.DIRECT ? leg.method : null;
-	}
-
 	/**
 	 * Walk the planned order spending charges, pooled per item; a leg whose item has none left is planned again
-	 * without that item (e.g. a slayer ring with one charge covers one stop, not two). A home or minigame teleport is
-	 * used once per run at most, as its cooldown (30 or 20 minutes) outlasts most runs.
-	 *
-	 * @param firstFrom where the first leg sets off from, or null for anywhere (or where the player stands)
+	 * without that item (e.g. a slayer ring with one charge covers one stop, not two).
 	 */
-	private Leg[] spendCharges(List<Location> stops, int[] order, Leg first, Leg[][] legs, Location firstFrom)
+	private Leg[] spendCharges(List<Location> stops, int[] order, Leg first, Leg[][] legs)
 	{
 		final ChargeBudget budget = new ChargeBudget(holdings, config.isKeepLastCharge());
-		final Set<String> cooldownsSpent = new HashSet<>();
 		final Leg[] chosen = new Leg[order.length];
 		for (int k = 0; k < order.length; k++)
 		{
-			final Location from = k == 0 ? firstFrom : stops.get(order[k - 1]);
+			final Location from = k == 0 ? null : stops.get(order[k - 1]);
 			final Location to = stops.get(order[k]);
 			Leg leg = k == 0 ? first : legs[order[k - 1]][order[k]];
-			// The leg was worked out before anything ran out: planned again once if it uses what ran out earlier
-			boolean replanned = false;
 			while (true)
 			{
 				final TravelItem item = itemUsed(leg);
-				final TravelMethod daily = dailyUsed(leg);
+				final TravelMethod daily = leg.departure == Departure.DIRECT ? leg.method : null;
 				final boolean itemOut = item != null && !budget.hasCharge(item);
 				final boolean dailyOut = daily != null && !budget.hasUseToday(daily);
-				final boolean cooldownOut = leg.cooldown != null && cooldownsSpent.contains(leg.cooldown);
-				if (!itemOut && !dailyOut && !cooldownOut)
+				if (!itemOut && !dailyOut)
 				{
 					if (item != null)
 					{
@@ -1399,25 +1157,18 @@ public final class RoutePlanner
 					{
 						budget.spendUseToday(daily);
 					}
-					if (leg.cooldown != null)
-					{
-						cooldownsSpent.add(leg.cooldown);
-					}
 					break;
 				}
 				// Rule out what ran out and plan this stop again; each pass rules out something new, so this ends
-				final boolean ruledOut = (itemOut && usedUp.add(item)) | (dailyOut && usedUpToday.add(daily))
-					| (cooldownOut && cooldownsUsed.add(leg.cooldown));
-				if (!ruledOut && replanned)
+				final boolean ruledOut = (itemOut && usedUp.add(item)) | (dailyOut && usedUpToday.add(daily));
+				if (!ruledOut)
 				{
-					// Nothing else gets there: keep it, as something to recharge, come back to tomorrow or wait for
-					leg = new Leg(leg.method, leg.departure, leg.seconds, true, MISSING_PENALTY, leg.breakdown
-						+ (cooldownOut ? ", used once already this run (cooldown)" : ", no charges left"), leg.atlas,
-						leg.ways, leg.cooldown, leg.spellOption);
+					// Nothing else gets there: keep it, as something to recharge or come back to tomorrow
+					leg = new Leg(leg.method, leg.departure, leg.seconds, true, MISSING_PENALTY,
+						leg.breakdown + ", no charges left");
 					break;
 				}
 				leg = bestLeg(from, to);
-				replanned = true;
 			}
 			chosen[k] = leg;
 		}

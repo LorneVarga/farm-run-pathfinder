@@ -9,13 +9,9 @@ import com.farmrunpathfinder.supply.Holdings;
 import java.awt.Color;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.FontMetrics;
 import java.awt.GridLayout;
 import java.awt.Insets;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -242,41 +238,20 @@ abstract class SetupPanel extends JPanel
 	/** A short label and its control on one line, e.g. "1st" and a drop-down. */
 	static JComponent labeled(String text, JComponent control)
 	{
-		return labeled(text, control, LABEL_WIDTH);
-	}
-
-	/**
-	 * A setting on one line, its name on the left in a column this wide and its control filling the rest (docs/BRANDING.md:
-	 * one line where possible), e.g. "Trees" and its crop. The section's rows share one width, from {@link #labelWidth}.
-	 */
-	static JComponent labeled(String text, JComponent control, int labelWidth)
-	{
 		final JPanel row = new JPanel(new BorderLayout(8, 0));
 		row.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		row.setBorder(new EmptyBorder(1, 0, 1, 0));
 		final JLabel label = new JLabel(text);
 		label.setForeground(Color.WHITE);
 		label.setFont(FontManager.getRunescapeSmallFont());
-		label.setPreferredSize(new Dimension(labelWidth, label.getPreferredSize().height));
-		control.setPreferredSize(new Dimension(CONTROL_WIDTH - labelWidth - 8, control.getPreferredSize().height));
+		label.setPreferredSize(new Dimension(LABEL_WIDTH, label.getPreferredSize().height));
+		control.setPreferredSize(new Dimension(CONTROL_WIDTH - LABEL_WIDTH - 8, control.getPreferredSize().height));
 		control.setMaximumSize(control.getPreferredSize());
 		row.add(label, BorderLayout.WEST);
 		row.add(control, BorderLayout.CENTER);
 		row.setMaximumSize(new Dimension(CONTROL_WIDTH, row.getPreferredSize().height));
 		row.setAlignmentX(LEFT_ALIGNMENT);
 		return row;
-	}
-
-	/** The name column for {@link #labeled(String, JComponent, int)}: as wide as the longest of these names. */
-	static int labelWidth(Iterable<String> names)
-	{
-		final FontMetrics metrics = new JLabel().getFontMetrics(FontManager.getRunescapeSmallFont());
-		int widest = 0;
-		for (String name : names)
-		{
-			widest = Math.max(widest, metrics.stringWidth(name));
-		}
-		return widest;
 	}
 
 	static JCheckBox checkBox(String text, boolean selected, boolean enabled, String tooltip,
@@ -287,51 +262,11 @@ abstract class SetupPanel extends JPanel
 		// HTML text ignores the disabled state, so grey it by hand (before setting the text).
 		box.setForeground(enabled ? ColorScheme.TEXT_COLOR : ColorScheme.MEDIUM_GRAY_COLOR);
 		box.setText(wrap(text, CONTROL_WIDTH - 30));
-		// Wrapped to about the sidebar's width (docs/BRANDING.md), unless the caller wrapped it already
-		box.setToolTipText(tooltip == null || tooltip.startsWith("<html>") ? tooltip : UiText.tooltip(tooltip, 250));
+		box.setToolTipText(tooltip);
 		box.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		box.setFont(FontManager.getRunescapeSmallFont());
 		box.addActionListener(e -> onChange.accept(box.isSelected()));
 		return Style.checkBox(box);
-	}
-
-	/** A tick box without text, leading a group's line. */
-	static JCheckBox leadBox(boolean selected, String tooltip, Consumer<Boolean> onChange)
-	{
-		final JCheckBox box = new JCheckBox((String) null, selected);
-		box.setToolTipText(UiText.tooltip(tooltip, 250));
-		box.setOpaque(false);
-		box.addActionListener(e -> onChange.accept(box.isSelected()));
-		return Style.checkBox(box);
-	}
-
-	/** How much of a group is on, as its tick box shows it: a Travel tab family, a Farm tab patch type. */
-	enum GroupTick
-	{
-		/** None of it is on. */
-		OFF,
-		/** Some of what the player can use is on, some off. */
-		PARTLY,
-		/** All of what the player can use is on. */
-		ON;
-
-		/** From how many of a group's items the player can use, and how many of those are on. */
-		static GroupTick of(int usable, int on)
-		{
-			return on == 0 ? OFF : on < usable ? PARTLY : ON;
-		}
-	}
-
-	/**
-	 * A group's tick box, as a list's tick boxes work (elzerma): ticked with all it has that the player can use on, a
-	 * dash with some off, empty with none on. Clicked when ticked, the whole group goes off; otherwise all of it goes on.
-	 *
-	 * @param turnOn told true to turn the whole group on, false to turn it off
-	 */
-	static JCheckBox groupBox(GroupTick now, String tooltip, Consumer<Boolean> turnOn)
-	{
-		final JCheckBox box = leadBox(now != GroupTick.OFF, tooltip, clicked -> turnOn.accept(now != GroupTick.ON));
-		return now == GroupTick.PARTLY ? Style.partial(box) : box;
 	}
 
 	static <T> JComboBox<Choice<T>> combo(List<Choice<T>> choices, T selected, Consumer<T> onChange)
@@ -391,41 +326,6 @@ abstract class SetupPanel extends JPanel
 		return Style.spinner(spinner);
 	}
 
-	/** A link (docs/BRANDING.md): small, white and underlined with a hand cursor, explained on hover. */
-	static JLabel link(String text, String tooltip, Runnable onClick)
-	{
-		final JLabel link = new JLabel("<html><u>" + UiText.escape(text) + "</u></html>");
-		link.setForeground(Color.WHITE);
-		link.setFont(FontManager.getRunescapeSmallFont());
-		link.setToolTipText(tooltip == null ? null : UiText.tooltip(tooltip, 250));
-		link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-		link.addMouseListener(new MouseAdapter()
-		{
-			@Override
-			public void mouseClicked(MouseEvent e)
-			{
-				onClick.run();
-			}
-		});
-		return link;
-	}
-
-	/** A line of text with a link at its right, e.g. when the house was last scanned and "Rescan". */
-	static JComponent lineWithLink(String text, JComponent link)
-	{
-		final JPanel row = new JPanel(new BorderLayout(6, 0));
-		row.setBackground(ColorScheme.DARK_GRAY_COLOR);
-		row.setBorder(new EmptyBorder(1, 0, 3, 0));
-		final JLabel label = new JLabel(text);
-		label.setForeground(Color.WHITE);
-		label.setFont(FontManager.getRunescapeSmallFont());
-		row.add(label, BorderLayout.CENTER);
-		row.add(link, BorderLayout.EAST);
-		row.setMaximumSize(new Dimension(CONTROL_WIDTH, row.getPreferredSize().height));
-		row.setAlignmentX(LEFT_ALIGNMENT);
-		return row;
-	}
-
 	static JLabel label(String text)
 	{
 		final JLabel label = new JLabel(wrap(text));
@@ -440,15 +340,6 @@ abstract class SetupPanel extends JPanel
 		final JLabel label = new JLabel(wrap(text));
 		Style.title(label);
 		label.setBorder(new EmptyBorder(5, 0, 1, 0));
-		return label;
-	}
-
-	/** A subheader explained on hover, marked with a faint "(?)" as a section's title is. */
-	static JLabel subheader(String text, String help)
-	{
-		final JLabel label = subheader(text);
-		label.setText("<html>" + UiText.escape(text) + Style.HELP_MARK + "</html>");
-		label.setToolTipText(UiText.tooltip(help, 250));
 		return label;
 	}
 
@@ -495,7 +386,7 @@ abstract class SetupPanel extends JPanel
 					c.setBackground(list.getBackground());
 					c.setForeground(ColorScheme.MEDIUM_GRAY_COLOR);
 				}
-				setToolTipText(choice.getTooltip() == null ? null : UiText.tooltip(choice.getTooltip(), 250));
+				setToolTipText(choice.getTooltip());
 			}
 			return c;
 		}

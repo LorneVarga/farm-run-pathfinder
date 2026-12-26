@@ -120,11 +120,8 @@ public enum Patch
 			return true;
 		}
 	},
-	// The island itself needs The Great Brain Robbery started (wiki: Harmony Island; elzerma's account has the elite
-	// diary, but not the island, 2026-10-19)
 	HARMONY_ISLAND_HERB(Location.HARMONY_ISLAND, PatchType.HERB, 15148, regions(), VarbitID.FARMING_TRANSMIT_B,
-		Requirement.diary(AchievementDiary.MORYTANIA, AchievementDiary.Tier.ELITE),
-		Requirement.questStarted(Quest.THE_GREAT_BRAIN_ROBBERY))
+		Requirement.diary(AchievementDiary.MORYTANIA, AchievementDiary.Tier.ELITE))
 	{
 		@Override
 		public boolean isAlwaysDiseaseFree()
@@ -286,37 +283,7 @@ public enum Patch
 	ALDARIN_HOPS(Location.ALDARIN_HOPS, PatchType.HOPS, 5421, regions(5165, 5166, 5422, 5677, 5678),
 		VarbitID.FARMING_TRANSMIT_A, NpcID.FARMING_GARDENER_HOPS_5, "Ercos", Requirement.quest(Quest.CHILDREN_OF_THE_SUN)),
 
-	// Sprint 1b. Regions, varbits and gardeners from RuneLite FarmingWorld (master, 2026-10-24); names match the travel
-	// atlas's places
-	CHAMPIONS_GUILD_BUSH(Location.CHAMPIONS_GUILD, PatchType.BUSH, 12596, regions(), VarbitID.FARMING_TRANSMIT_A,
-		NpcID.FARMING_GARDENER_BUSH_1, "Dreven"),
-	RIMMINGTON_BUSH(Location.RIMMINGTON, PatchType.BUSH, 11570, regions(11826), VarbitID.FARMING_TRANSMIT_A,
-		NpcID.FARMING_GARDENER_BUSH_2, "Taria"),
-	// Reached by Rellekka's boat after The Fremennik Trials; whether Throne of Miscellania is also needed is UNVERIFIED
-	ETCETERIA_BUSH(Location.ETCETERIA, PatchType.BUSH, 10300, regions(), VarbitID.FARMING_TRANSMIT_A,
-		NpcID.FARMING_GARDENER_BUSH_3, "Rhazien", Requirement.quest(Quest.THE_FREMENNIK_TRIALS)),
-	ARDOUGNE_MONASTERY_BUSH(Location.ARDOUGNE_MONASTERY, PatchType.BUSH, 10290, regions(10546), VarbitID.FARMING_TRANSMIT_A,
-		NpcID.FARMING_GARDENER_BUSH_4, "Torrell"),
-	FARMING_GUILD_BUSH(Location.FARMING_GUILD, PatchType.BUSH, 4922, farmingGuildRegions(), VarbitID.FARMING_TRANSMIT_B,
-		NpcID.FARMING_GARDENER_FARMGUILD_T1, "Alan", Requirement.skill(Skill.FARMING, 45)),
-	AL_KHARID_CACTUS(Location.AL_KHARID, PatchType.CACTUS, 13106, regions(13362, 13105), VarbitID.FARMING_TRANSMIT_A,
-		NpcID.FARMING_GARDENER_CACTUS, "Ayesha"),
-	FARMING_GUILD_CACTUS(Location.FARMING_GUILD, PatchType.CACTUS, 4922, farmingGuildRegions(),
-		VarbitID.FARMING_TRANSMIT_F, NpcID.FARMING_GARDENER_FARMGUILD_T1, "Alan", Requirement.skill(Skill.FARMING, 45)),
-	// No gardener: mushrooms and belladonna can't be protected
-	CANIFIS_MUSHROOM(Location.CANIFIS, PatchType.MUSHROOM, 13622, regions(13878), VarbitID.FARMING_TRANSMIT_A,
-		Requirement.quest(Quest.PRIEST_IN_PERIL)),
-	DRAYNOR_MANOR_BELLADONNA(Location.DRAYNOR_MANOR, PatchType.BELLADONNA, 12340, regions(), VarbitID.FARMING_TRANSMIT_A),
-	AUBURNVALE_BELLADONNA(Location.AUBURNVALE, PatchType.BELLADONNA, 5427, regions(5428, 5684), VarbitID.FARMING_TRANSMIT_B,
-		Requirement.quest(Quest.CHILDREN_OF_THE_SUN)),
-	// Underwater off Fossil Island; Mernia protects each patch
-	FOSSIL_ISLAND_SEAWEED_NORTH("north", Location.FOSSIL_ISLAND_UNDERWATER, PatchType.SEAWEED, 15008, regions(),
-		VarbitID.FARMING_TRANSMIT_A, NpcID.FOSSIL_GARDENER_UNDERWATER, "Mernia", Requirement.quest(Quest.BONE_VOYAGE)),
-	FOSSIL_ISLAND_SEAWEED_SOUTH("south", Location.FOSSIL_ISLAND_UNDERWATER, PatchType.SEAWEED, 15008, regions(),
-		VarbitID.FARMING_TRANSMIT_B, NpcID.FOSSIL_GARDENER_UNDERWATER, "Mernia", Requirement.quest(Quest.BONE_VOYAGE)),
-
-	// Sprint 1c, the special trees. Regions, varbits and gardeners from RuneLite FarmingWorld (master, 2026-10-25),
-	// gardeners' names from the wiki; names match the travel atlas's places
+	// Hardwoods and calquats: regions, varbits and gardeners from RuneLite's FarmingWorld
 	FOSSIL_ISLAND_HARDWOOD_EAST("east", Location.FOSSIL_ISLAND, PatchType.HARDWOOD, 14651, fossilIslandRegions(),
 		VarbitID.FARMING_TRANSMIT_A, NpcID.FOSSIL_SQUIRREL_GARDENER1, "the squirrel", Requirement.quest(Quest.BONE_VOYAGE))
 	{
@@ -346,45 +313,10 @@ public enum Patch
 	},
 	LOCUS_OASIS_HARDWOOD(Location.LOCUS_OASIS, PatchType.HARDWOOD, 6702, regions(6446), VarbitID.FARMING_TRANSMIT_A,
 		NpcID.FROG_QUEST_MARCELLUS, "Marcellus", Requirement.quest(Quest.THE_RIBBITING_TALE_OF_A_LILY_PAD_LABOUR_DISPUTE)),
-	// Moored at with 51 Sailing (read as elzerma has it, 2026-10-26), or by the rowboat from Corsair Cove once built
-	ANGLERS_RETREAT_HARDWOOD(Location.ANGLERS_RETREAT, PatchType.HARDWOOD, 9770, regions(), VarbitID.FARMING_TRANSMIT_A,
-		NpcID.FARMING_GARDENER_HARDWOOD_TREE_5, "Argo", Requirement.skill(Skill.SAILING, 51)),
 	TAI_BWO_WANNAI_CALQUAT(Location.TAI_BWO_WANNAI, PatchType.CALQUAT, 11056, regions(), VarbitID.FARMING_TRANSMIT_A,
 		NpcID.FARMING_GARDENER_CALQUAT, "Imiago"),
 	KASTORI_CALQUAT(Location.KASTORI, PatchType.CALQUAT, 5423, regions(5167, 5424), VarbitID.FARMING_TRANSMIT_A,
-		NpcID.FARMING_GARDENER_CALQUAT_2, "Tziuhtla", Requirement.quest(Quest.CHILDREN_OF_THE_SUN)),
-	// Opened partway through Troubled Tortugans (reported: the step giving the bandage; UNVERIFIED, taken as started)
-	THE_GREAT_CONCH_CALQUAT(Location.THE_GREAT_CONCH, PatchType.CALQUAT, 12581, regions(12325, 12326, 12327, 12580,
-		12582, 12583, 12836, 12837, 12838, 12839, 13092, 13093, 13194), VarbitID.FARMING_TRANSMIT_C,
-		NpcID.FARMING_GARDENER_CALQUAT_3, "Guppa", Requirement.questStarted(Quest.TROUBLED_TORTUGANS)),
-	FARMING_GUILD_CELASTRUS(Location.FARMING_GUILD, PatchType.CELASTRUS, 4922, farmingGuildRegions(),
-		VarbitID.FARMING_TRANSMIT_L, NpcID.FARMING_GARDENER_FARMGUILD_CELASTRUS, "Taylor",
-		Requirement.skill(Skill.FARMING, 85)),
-	FARMING_GUILD_REDWOOD(Location.FARMING_GUILD, PatchType.REDWOOD, 4922, farmingGuildRegions(),
-		VarbitID.FARMING_TRANSMIT_I, NpcID.FARMING_GARDENER_FARMGUILD_REDWOOD, "Alexandra",
-		Requirement.skill(Skill.FARMING, 85)),
-	// Port Sarim's shares its region's varbit with the Falador farm, told apart by y
-	PORT_SARIM_SPIRIT_TREE(Location.PORT_SARIM, PatchType.SPIRIT_TREE, 12082, regions(12083), VarbitID.FARMING_TRANSMIT_A,
-		NpcID.FARMING_GARDENER_SPIRIT_TREE_1, "Frizzy Skernip")
-	{
-		@Override
-		public boolean isInBounds(WorldPoint loc)
-		{
-			return loc.getY() < 3272;
-		}
-	},
-	ETCETERIA_SPIRIT_TREE(Location.ETCETERIA, PatchType.SPIRIT_TREE, 10300, regions(), VarbitID.FARMING_TRANSMIT_B,
-		NpcID.FARMING_GARDENER_SPIRIT_TREE_2, "Yulf Squecks", Requirement.quest(Quest.THE_FREMENNIK_TRIALS)),
-	BRIMHAVEN_SPIRIT_TREE(Location.BRIMHAVEN, PatchType.SPIRIT_TREE, 11058, regions(11057), VarbitID.FARMING_TRANSMIT_B,
-		NpcID.FARMING_GARDENER_SPIRIT_TREE_3, "Praistan Ebola"),
-	HOSIDIUS_SPIRIT_TREE(Location.HOSIDIUS, PatchType.SPIRIT_TREE, 6967, regions(6711), VarbitID.FARMING_TRANSMIT_F,
-		NpcID.FARMING_GARDENER_SPIRIT_TREE_4, "Lammy Langle"),
-	FARMING_GUILD_SPIRIT_TREE(Location.FARMING_GUILD, PatchType.SPIRIT_TREE, 4922, farmingGuildRegions(),
-		VarbitID.FARMING_TRANSMIT_A, NpcID.FARMING_GARDENER_SPIRIT_TREE_5, "Latlink Fastbell",
-		Requirement.skill(Skill.FARMING, 85)),
-	// No gardener: it can't get diseased (wiki: Crystal acorn)
-	PRIFDDINAS_CRYSTAL_TREE(Location.PRIFDDINAS, PatchType.CRYSTAL_TREE, 13151, prifddinasRegions(),
-		VarbitID.FARMING_TRANSMIT_E, Requirement.quest(Quest.SONG_OF_THE_ELVES));
+		NpcID.FARMING_GARDENER_CALQUAT_2, "Tziuhtla", Requirement.quest(Quest.CHILDREN_OF_THE_SUN));
 
 	private final Location location;
 	private final PatchType type;
@@ -522,16 +454,11 @@ public enum Patch
 	 */
 	private static boolean onFossilIsland(WorldPoint loc)
 	{
-		if (loc.getX() == 3753 && loc.getY() >= 3868 && loc.getY() <= 3870)
-		{
-			return false;
-		}
-		if ((loc.getX() == 3729 || loc.getX() == 3728 || loc.getX() == 3747 || loc.getX() == 3746)
-			&& loc.getY() <= 3832 && loc.getY() >= 3830)
-		{
-			return false;
-		}
-		return loc.getPlane() == 0;
+		final int x = loc.getX();
+		final int y = loc.getY();
+		final boolean stairs = x == 3753 && y >= 3868 && y <= 3870;
+		final boolean ladders = (x == 3729 || x == 3728 || x == 3747 || x == 3746) && y <= 3832 && y >= 3830;
+		return loc.getPlane() == 0 && !stairs && !ladders;
 	}
 
 	/** Full 3x3 region area centred on the Farming Guild. */

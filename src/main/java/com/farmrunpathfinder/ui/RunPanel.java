@@ -7,8 +7,6 @@ import com.farmrunpathfinder.data.Location;
 import com.farmrunpathfinder.data.Patch;
 import com.farmrunpathfinder.data.PatchType;
 import com.farmrunpathfinder.data.Unlock;
-import com.farmrunpathfinder.data.travel.TravelFamily;
-import com.farmrunpathfinder.data.travel.atlas.AtlasWays;
 import com.farmrunpathfinder.route.BankStop;
 import com.farmrunpathfinder.route.Route;
 import com.farmrunpathfinder.route.RouteStop;
@@ -24,7 +22,6 @@ import com.farmrunpathfinder.settings.RunConfig;
 import com.farmrunpathfinder.settings.SettingsStore;
 import com.farmrunpathfinder.supply.FlowerProtection;
 import com.farmrunpathfinder.supply.SupplyPlan;
-import com.farmrunpathfinder.testing.TestView;
 import com.farmrunpathfinder.tracking.PatchPrediction;
 import com.farmrunpathfinder.tracking.PatchStatusText;
 import com.farmrunpathfinder.tracking.PatchTracker;
@@ -35,17 +32,13 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
-import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -58,9 +51,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
-import javax.swing.JMenuItem;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
 import javax.swing.Timer;
@@ -85,24 +76,7 @@ class RunPanel extends JPanel
 	private static final Color CARRIED = new Color(0x4C, 0xC1, 0x52);
 	private static final Color IN_STORAGE = new Color(0xE8, 0xC5, 0x3A);
 	/** Run type labels short enough for three across the sidebar, in {@link PatchType} order. */
-	/** The run types under the Run tab's one Specials box (sprint 1b). */
-	private static final Set<PatchType> SPECIALS = EnumSet.of(PatchType.CACTUS, PatchType.MUSHROOM,
-		PatchType.BELLADONNA, PatchType.SEAWEED);
-	/** The run types under the Run tab's one Special trees box (sprint 1c, elzerma's choice). */
-	private static final Set<PatchType> SPECIAL_TREES = EnumSet.of(PatchType.HARDWOOD, PatchType.CALQUAT,
-		PatchType.CELASTRUS, PatchType.REDWOOD, PatchType.SPIRIT_TREE, PatchType.CRYSTAL_TREE);
-
-	/** A run type's name on its Run tab box. */
-	private static String shortName(PatchType type)
-	{
-		return type == PatchType.FRUIT_TREE ? "Fruit" : type.getPluralName();
-	}
-
-	/** The Run tab box a run type is ticked with, e.g. "Fruit" or "Specials" (the Farm tab names it too). */
-	static String runTypeBox(PatchType type)
-	{
-		return SPECIALS.contains(type) ? "Specials" : SPECIAL_TREES.contains(type) ? "Sp. trees" : shortName(type);
-	}
+	static final String[] SHORT_TYPE_NAMES = {"Trees", "Fruit", "Herbs", "Allotments", "Flowers", "Hops", "Hardwood", "Calquat"};
 	/** Shown in the preset picker when the settings no longer match any preset. */
 	private static final String EDITED_PRESET = "Custom (changed)";
 
@@ -142,12 +116,6 @@ class RunPanel extends JPanel
 		/** A stop or bank visit row ticked or unticked by hand (row index, bank visits included). */
 		void setRowTicked(int row, boolean ticked);
 
-		/** Items have gone missing: go to a bank for them. */
-		void bankForMissing();
-
-		/** Items have gone missing: carry on without them. */
-		void skipMissing();
-
 		/** Show Account > Unlocks. */
 		void openUnlocks();
 
@@ -156,24 +124,6 @@ class RunPanel extends JPanel
 
 		/** The seed vault has been opened on this account, so its contents are counted. */
 		boolean seedVaultSeen();
-
-		/** The player's recent runs against their estimates (1.1 is 10% slower), or null with too few runs. */
-		Double pace();
-
-		/** The guided test in progress, or {@link TestView#NONE}. */
-		TestView testView();
-
-		void answerTest(boolean yes);
-
-		void skipTestStep();
-
-		void cancelTest();
-
-		/** Open a finished test's pre-filled GitHub issue. */
-		void openTestReport();
-
-		/** Close a finished test's last step. */
-		void closeTestReport();
 	}
 
 	RunPanel(SettingsStore settings, RunOverrides overrides, Runnable replan, Runnable settingsChanged,
@@ -243,19 +193,12 @@ class RunPanel extends JPanel
 	private void rebuild()
 	{
 		removeAll();
-		addTest(controls.testView());
 		final JComponent presets = presetPicker();
 		if (presets != null)
 		{
 			add(presets);
 		}
-		// A run armed or under way follows the plan it was armed with, so ticking a run type does nothing until it ends:
-		// hidden then, as the preset picker is (docs/plans/fresh-eyes-audit.md, R1)
-		final RunView.State state = controls.view().getState();
-		if (state != RunView.State.ARMED && state != RunView.State.RUNNING)
-		{
-			add(runTypeToggles());
-		}
+		add(runTypeToggles());
 
 		if (!loggedIn)
 		{
@@ -283,7 +226,6 @@ class RunPanel extends JPanel
 			return;
 		}
 		addBuilding();
-		addGettingReady(view);
 		// Shown only with the complete route, i.e. once the run is built (elzerma)
 		add(heading("Route summary"));
 		addTime();
@@ -308,12 +250,6 @@ class RunPanel extends JPanel
 			label.setForeground(ColorScheme.BRAND_ORANGE);
 			add(label);
 		}
-		// The Farming Guild contract, with contracts on (docs/plans/farming-contracts.md)
-		final String contract = plan.getSelection().getContract().getLine();
-		if (contract != null)
-		{
-			add(note(contract));
-		}
 		addUnlocksToCheck();
 		addSeedVaultNote();
 
@@ -332,99 +268,6 @@ class RunPanel extends JPanel
 		}
 	}
 
-	/** The guided test in progress at the top of the tab: its step, Yes/No when it asks, and what to bring. */
-	private void addTest(TestView test)
-	{
-		if (!test.isActive())
-		{
-			return;
-		}
-		final Card box = new Card(null).accent(ColorScheme.BRAND_ORANGE);
-		box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
-		box.setAlignmentX(LEFT_ALIGNMENT);
-
-		// White like every title; the orange bar marks it (Sprint 7)
-		final JLabel title = testText("Test: " + test.getTitle(), Color.WHITE);
-		title.setFont(FontManager.getRunescapeFont());
-		box.add(title);
-		if (test.isFinished())
-		{
-			box.add(testText(test.getText(), Color.WHITE));
-			if (test.isReporting())
-			{
-				// The last step: the player sends the report themselves
-				box.add(testButtons(Style.primary(testButton(
-					"<html><center>Open GitHub issues with<br>prefilled test results</center></html>",
-					controls::openTestReport))));
-			}
-			box.add(testButtons(testButton("Close", controls::closeTestReport)));
-			box.setMaximumSize(new Dimension(PluginPanel.PANEL_WIDTH - 20, Integer.MAX_VALUE));
-			add(box);
-			return;
-		}
-		box.add(testText("Step " + test.getStep() + " of " + test.getSteps(), Color.WHITE));
-		box.add(testText(test.getText(), Color.WHITE));
-		if (!test.getBring().isEmpty())
-		{
-			// Any one of the items will do
-			box.add(testText(test.getBring().size() == 1 ? "Bring:" : "Bring one of:", Color.WHITE));
-			for (String line : test.getBring())
-			{
-				box.add(testText("- " + line, Color.WHITE));
-			}
-		}
-
-		if (test.isQuestion())
-		{
-			box.add(testButtons(testButton("Yes", () -> controls.answerTest(true)),
-				testButton("No", () -> controls.answerTest(false))));
-		}
-		box.add(test.isOptional()
-			? testButtons(testButton("Skip", controls::skipTestStep), testButton("Cancel", controls::cancelTest))
-			: testButtons(testButton("Cancel", controls::cancelTest)));
-		box.setMaximumSize(new Dimension(PluginPanel.PANEL_WIDTH - 20, Integer.MAX_VALUE));
-		add(box);
-		final JLabel gap = new JLabel(" ");
-		gap.setAlignmentX(LEFT_ALIGNMENT);
-		add(gap);
-	}
-
-	/** A row of buttons sharing the box's width. */
-	private static JPanel testButtons(JButton... buttons)
-	{
-		final JPanel row = new JPanel(new GridLayout(1, 0, 4, 0));
-		row.setOpaque(false);
-		row.setAlignmentX(LEFT_ALIGNMENT);
-		row.setBorder(new EmptyBorder(0, 0, 3, 0));
-		for (JButton button : buttons)
-		{
-			row.add(button);
-		}
-		return row;
-	}
-
-	private static JLabel testText(String text, Color colour)
-	{
-		// Narrower than the box: the orange border, padding and scroll bar take about 35px. UiText.wrap scales to
-		// screen pixels; an unscaled width ran off the right edge (elzerma)
-		final JLabel label = new JLabel(UiText.wrap(text, TEXT_WIDTH - 35));
-		label.setForeground(colour);
-		label.setFont(FontManager.getRunescapeSmallFont());
-		label.setBorder(new EmptyBorder(0, 0, 3, 0));
-		label.setAlignmentX(LEFT_ALIGNMENT);
-		return label;
-	}
-
-	private static JButton testButton(String text, Runnable action)
-	{
-		final JButton button = new JButton(text);
-		button.setFont(FontManager.getRunescapeSmallFont());
-		button.setMargin(new Insets(2, 2, 2, 2));
-		button.setFocusPainted(false);
-		button.addActionListener(e -> action.run());
-		return Style.button(button);
-	}
-
 	/**
 	 * Unlocks the plugin can't read that would change this run: one orange line that opens Account > Unlocks,
 	 * until the player has checked them.
@@ -437,9 +280,8 @@ class RunPanel extends JPanel
 			return;
 		}
 		// Which ones, and how they get ticked, is in Account > Unlocks: only the count here (said once, elzerma)
-		final JLabel label = tipped(note("Check " + review.size() + (review.size() == 1 ? " unlock" : " unlocks")
-			+ " in Account"), "Your run may need these, and the plugin can't read them from the game. Click to open "
-			+ "Account > Unlocks.");
+		final JLabel label = tipped(note("Check your unlocks: " + review.size() + " not seen yet"),
+			"Click to open Account > Unlocks");
 		label.setForeground(ColorScheme.BRAND_ORANGE);
 		label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		label.addMouseListener(new MouseAdapter()
@@ -459,20 +301,8 @@ class RunPanel extends JPanel
 		final Route route = plan.getRoute();
 		if (!route.getStops().isEmpty())
 		{
-			// At the player's own pace once they've done a few runs; only what's shown, never the route (elzerma)
-			final Double pace = controls.pace();
-			final double scale = pace != null ? pace : 1;
-			final double estimate = route.getTravelSeconds() + route.getPatchSeconds();
-			final JLabel time = note("About " + PatchStatusText.duration((long) (estimate * scale))
-				+ " (" + PatchStatusText.duration((long) (route.getTravelSeconds() * scale)) + " travelling)");
-			if (pace != null)
-			{
-				final long percent = Math.round(Math.abs(pace - 1) * 100);
-				tipped(time, "The plan's estimate is " + PatchStatusText.duration((long) estimate) + "; your last runs took "
-					+ (percent == 0 ? "about as long as their estimates" : percent + "% " + (pace < 1 ? "less" : "more")
-					+ " than their estimates"));
-			}
-			add(time);
+			add(note("About " + PatchStatusText.duration((long) (route.getTravelSeconds() + route.getPatchSeconds()))
+				+ " (" + PatchStatusText.duration((long) route.getTravelSeconds()) + " travelling)"));
 		}
 	}
 
@@ -536,24 +366,20 @@ class RunPanel extends JPanel
 		final JButton build = Style.primary(new JButton("Build run"));
 		build.setEnabled(!plan.getRoute().getStops().isEmpty());
 		build.setFocusPainted(false);
-		build.setToolTipText("Shows what to take on the bank's Farm run tab. The run starts by itself once you have it all.");
+		build.setToolTipText("Show the farm run bank tab and gather supplies. The run starts itself once you have them.");
 		build.addActionListener(e -> controls.build());
 		build.setAlignmentX(LEFT_ALIGNMENT);
 		build.setMaximumSize(new Dimension(Integer.MAX_VALUE, build.getPreferredSize().height));
 		add(build);
-		// How the last run went, one quiet line under the button; its time per patch type, or the best times per type,
-		// on hover (elzerma)
+		// How the last run went, one quiet line under the button; the best times are its tooltip (elzerma)
 		final String times = view.getLastRun() != null ? view.getLastRun() : view.getBestTimes();
 		if (times != null)
 		{
-			final List<String> lines = Arrays.asList(times.split("\n"));
-			final JLabel line = note(lines.get(0));
+			final JLabel line = note(times);
 			line.setBorder(new EmptyBorder(4, 0, 0, 0));
-			final List<String> more = view.getLastRun() != null && view.getBestTimes() != null
-				? Arrays.asList(view.getBestTimes().split("\n")) : lines.subList(1, lines.size());
-			if (!more.isEmpty())
+			if (view.getLastRun() != null && view.getBestTimes() != null)
 			{
-				line.setToolTipText(UiText.tooltip(more, 250));
+				tipped(line, view.getBestTimes());
 			}
 			add(line);
 		}
@@ -614,7 +440,7 @@ class RunPanel extends JPanel
 					protecting.add(patch);
 				}
 				if (keeps ? FlowerProtection.isDue(predictions.get(patch), allotmentCrop)
-					: RunSelector.isDue(predictions.get(patch), config.keepsGrowing(patch.getType())))
+					: RunSelector.isDue(predictions.get(patch)))
 				{
 					duePatches.add(patch);
 				}
@@ -670,10 +496,9 @@ class RunPanel extends JPanel
 
 	/**
 	 * A shorter name for the timers only (elzerma), so it fits beside the state: each list is one patch type, so
-	 * "Falador" is the herb patch there and "Falador Park" the tree. Settings > Debug's patch details, listed the same
-	 * way, use it too.
+	 * "Falador" is the herb patch there and "Falador Park" the tree.
 	 */
-	static String timerName(Location location)
+	private static String timerName(Location location)
 	{
 		switch (location)
 		{
@@ -728,7 +553,7 @@ class RunPanel extends JPanel
 		final JButton startNow = new JButton("Start now");
 		startNow.setFocusPainted(false);
 		startNow.setEnabled(!plan.getRoute().getStops().isEmpty());
-		startNow.setToolTipText("Start the run and its timer without everything: steps that need what's missing are skipped");
+		startNow.setToolTipText("Start the run and its timer without everything");
 		startNow.addActionListener(e -> controls.startNow());
 		final JButton cancel = new JButton("Cancel");
 		cancel.setFocusPainted(false);
@@ -738,44 +563,6 @@ class RunPanel extends JPanel
 		buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, buttons.getPreferredSize().height));
 		add(left(buttons));
 		// The next step (open a bank, the Farm run tab...) is under the player only: said once (elzerma)
-	}
-
-	/**
-	 * Getting ready, when the seed vault or seeds for later are part of it (elzerma, 2026-10-18): every step in order,
-	 * ticked as the plugin sees it done, boxed like the current stop. What to do now is under the player, not repeated
-	 * here.
-	 */
-	private void addGettingReady(RunView view)
-	{
-		if (view.getStops().isEmpty())
-		{
-			return;
-		}
-		final RunView.Stop ready = view.getStops().get(0);
-		final Card cell = new Card(new BorderLayout())
-			.fill(ColorScheme.DARK_GRAY_HOVER_COLOR)
-			.accent(ColorScheme.BRAND_ORANGE);
-		final JLabel title = new JLabel(UiText.escape(ready.getLocation()));
-		title.setForeground(Color.WHITE);
-		title.setFont(FontManager.getRunescapeBoldFont());
-		cell.add(title, BorderLayout.NORTH);
-		final JPanel steps = new JPanel();
-		steps.setLayout(new BoxLayout(steps, BoxLayout.Y_AXIS));
-		steps.setOpaque(false);
-		steps.setBorder(new EmptyBorder(2, 12, 0, 0));
-		for (RunView.Step step : ready.getSteps())
-		{
-			steps.add(stepRow(step, false, ticked ->
-			{
-			}));
-		}
-		cell.add(steps, BorderLayout.CENTER);
-
-		final JPanel wrapper = fullWidth();
-		wrapper.setBackground(ColorScheme.DARK_GRAY_COLOR);
-		wrapper.setBorder(new EmptyBorder(0, 0, 3, 0));
-		wrapper.add(cell, BorderLayout.CENTER);
-		add(left(wrapper));
 	}
 
 	/** Hover text for a stop: the plan for each patch there, wrapped so it stays on screen (elzerma: it ran off). */
@@ -836,17 +623,10 @@ class RunPanel extends JPanel
 			bar.add(Style.danger(stop));
 			bar.setMaximumSize(new Dimension(Integer.MAX_VALUE, bar.getPreferredSize().height));
 			add(left(bar));
-			// After each stop, against the best pace (elzerma: splits at each stop)
-			if (view.getSplit() != null)
-			{
-				add(tipped(note(view.getSplit()), "Your time so far, bank visits left out, against your quickest time per "
-					+ "patch for each type done so far"));
-			}
 		}
 
-		addMissing(view.getMissing());
-		add(tipped(heading("Complete route"), "Ticks itself as you go (green). If it misses something, tick it "
-			+ "yourself (orange); a box you ticked can be unticked to go back to it"));
+		add(tipped(heading("Complete route"), "Ticks itself as you go. If it misses something, tick it yourself; "
+			+ "a box you ticked can be unticked to go back to it"));
 		int number = 1;
 		final List<RunView.Stop> stops = view.getStops();
 		for (int row = 0; row < stops.size(); row++)
@@ -854,38 +634,6 @@ class RunPanel extends JPanel
 			final RunView.Stop stop = stops.get(row);
 			add(runningStop(stop.isBank() ? 0 : number++, row, stop));
 		}
-	}
-
-	/**
-	 * Items the run counts on have gone missing (elzerma, 2026-10-18): named, with the choice of a bank visit for them
-	 * or carrying on without them.
-	 */
-	private void addMissing(List<String> missing)
-	{
-		if (missing.isEmpty())
-		{
-			return;
-		}
-		final Card box = new Card(new BorderLayout(0, 4)).accent(ColorScheme.BRAND_ORANGE);
-		final JLabel names = new JLabel(UiText.wrap("Missing: " + String.join(", ", missing), TEXT_WIDTH - 40));
-		names.setForeground(Color.WHITE);
-		names.setFont(FontManager.getRunescapeSmallFont());
-		box.add(names, BorderLayout.NORTH);
-		final JPanel buttons = new JPanel(new GridLayout(1, 2, 4, 0));
-		buttons.setOpaque(false);
-		final JButton bank = smallButton("Bank for them", controls::bankForMissing);
-		bank.setToolTipText("Adds a bank visit: before finishing this stop if its step needs them, else after it");
-		final JButton skip = smallButton("Skip", controls::skipMissing);
-		skip.setToolTipText("Carry on without them until your next bank visit: a step that needs them is skipped");
-		buttons.add(Style.primary(bank));
-		buttons.add(skip);
-		box.add(buttons, BorderLayout.CENTER);
-
-		final JPanel wrapper = fullWidth();
-		wrapper.setBackground(ColorScheme.DARK_GRAY_COLOR);
-		wrapper.setBorder(new EmptyBorder(0, 0, 3, 0));
-		wrapper.add(box, BorderLayout.CENTER);
-		add(left(wrapper));
 	}
 
 	private static JButton smallButton(String text, Runnable onClick)
@@ -922,16 +670,6 @@ class RunPanel extends JPanel
 	/** One step of the current stop: its tick box, struck through when done, orange when in hand. */
 	private JComponent stepRow(int index, RunView.Step step)
 	{
-		return stepRow(step, true, ticked -> controls.setStepTicked(index, ticked));
-	}
-
-	/**
-	 * A step's row.
-	 *
-	 * @param tickable whether the player can tick it (a stop's steps), or only the plugin (getting ready)
-	 */
-	private JComponent stepRow(RunView.Step step, boolean tickable, java.util.function.Consumer<Boolean> onTick)
-	{
 		final String text = UiText.escape(step.getText());
 		final String open = "<html><body style='width:" + ((TEXT_WIDTH - 60) * 10 / 13) + "px'>";
 		final String close = "</body></html>";
@@ -942,7 +680,8 @@ class RunPanel extends JPanel
 		label.setFont(FontManager.getRunescapeSmallFont());
 
 		// Bank visit steps too (elzerma: none could be ticked): the plugin ticks what it sees, the player the rest
-		final JCheckBox box = tickBox(done, tickable && (!done || step.isManual()), onTick);
+		final JCheckBox box = tickBox(done, !done || step.isManual(),
+			ticked -> controls.setStepTicked(index, ticked));
 		final JPanel row = new JPanel(new BorderLayout());
 		row.setOpaque(false);
 		// Journey steps sit further in, under the teleport they follow
@@ -1037,7 +776,7 @@ class RunPanel extends JPanel
 		combo.setSelectedItem(active != null ? active : EDITED_PRESET);
 		Style.combo(combo);
 		combo.setFont(FontManager.getRunescapeSmallFont());
-		// No hover: the "Preset" label and the drop-down say it (docs/plans/fresh-eyes-audit.md, X1)
+		combo.setToolTipText("Switch to a saved preset");
 		combo.addActionListener(e ->
 		{
 			final Object picked = combo.getSelectedItem();
@@ -1078,27 +817,16 @@ class RunPanel extends JPanel
 
 	private JComponent runTypeToggles()
 	{
-		// Three to a row; cactus, mushroom, belladonna and seaweed share one Specials box (elzerma, 2026-10-24), the special
-		// trees one Special trees box (sprint 1c), and which of their patches run is set on the Farm tab
+		// Three to a row (two rows since allotments, flowers and hops)
 		final JPanel types = new JPanel(new GridLayout(0, 3));
 		types.setBackground(ColorScheme.DARK_GRAY_COLOR);
-		final Map<String, Set<PatchType>> families = new LinkedHashMap<>();
 		for (PatchType type : PatchType.values())
 		{
-			families.computeIfAbsent(runTypeBox(type), k -> EnumSet.noneOf(PatchType.class)).add(type);
-		}
-		for (Map.Entry<String, Set<PatchType>> family : families.entrySet())
-		{
-			final Set<PatchType> members = family.getValue();
-			final PatchType type = members.iterator().next();
-			final JCheckBox box = new JCheckBox(family.getKey(),
-				members.stream().anyMatch(settings.editRunConfig().getEnabledTypes()::contains));
-			// A hover only where it adds to the label (docs/plans/fresh-eyes-audit.md, X2)
+			final JCheckBox box = new JCheckBox(SHORT_TYPE_NAMES[type.ordinal()],
+				settings.editRunConfig().getEnabledTypes().contains(type));
 			box.setToolTipText(type == PatchType.FLOWER
 				? "Include flower patches in this run. Flowers that protect your allotments come with them anyway"
-				: SPECIAL_TREES.contains(type) ? "Include hardwood, calquat, celastrus, redwood, spirit and crystal trees in this "
-					+ "run; which ones is set on the Farm tab"
-				: members.size() > 1 ? "Include cactus, mushroom, belladonna and seaweed patches in this run" : null);
+				: "Include " + type.getDisplayName().toLowerCase() + " patches in this run");
 			box.setBackground(ColorScheme.DARK_GRAY_COLOR);
 			Style.checkBox(box);
 			// Centred in its third of the row (elzerma)
@@ -1108,14 +836,14 @@ class RunPanel extends JPanel
 			{
 				if (box.isSelected())
 				{
-					settings.editRunConfig().getEnabledTypes().addAll(members);
+					settings.editRunConfig().getEnabledTypes().add(type);
 				}
 				else
 				{
-					settings.editRunConfig().getEnabledTypes().removeAll(members);
+					settings.editRunConfig().getEnabledTypes().remove(type);
 				}
 				settings.saveRunConfig();
-				// The preset picker depends on the run types
+				// The Travel tab's locations and the preset picker depend on the run types
 				settingsChanged.run();
 			});
 			types.add(box);
@@ -1214,7 +942,7 @@ class RunPanel extends JPanel
 		// The order is always said, under the heading (elzerma): a drag had switched it to their own without them noticing
 		if (route.getMode() != RouteMode.OFF)
 		{
-			add(tipped(note(route.getMode() == RouteMode.META ? "Order: the wiki's" : "Order: fastest"),
+			add(tipped(note(route.getMode() == RouteMode.META ? "Order: the wiki's" : "Order: auto (fastest)"),
 				"Change it in Travel > Route"));
 		}
 		else
@@ -1256,7 +984,6 @@ class RunPanel extends JPanel
 		list.setCellRenderer(new StopRenderer());
 		// Reorder only on a deliberate drag (elzerma: clicks were reordering the route by accident)
 		new Reorder(list, model).install();
-		list.addMouseListener(new DontUse(list, model));
 		// A JList is only as wide as its longest row unless told otherwise: stretch it to the panel (elzerma: width
 		// wacky). Its height is asked for each layout, as rows wrap differently once it has its real width (elzerma: the
 		// line under it overlapped the last stop)
@@ -1359,89 +1086,9 @@ class RunPanel extends JPanel
 			cell.add(name, BorderLayout.NORTH);
 			cell.add(travel, BorderLayout.CENTER);
 			// JList shows the renderer's tooltip for the hovered row
-			final List<String> lines = new ArrayList<>(plan.getObjectives().getOrDefault(stop.getLocation(),
-				Collections.emptyList()));
-			if (!here && stop.getWhy() != null)
-			{
-				lines.add(0, stop.getWhy());
-			}
-			if (!here && !stop.getWays().isEmpty())
-			{
-				lines.add("Right-click: don't use its way");
-			}
-			wrapper.setToolTipText(objectivesTooltip(here ? null : "About " + legTime(stop.getLegSeconds()), lines));
+			wrapper.setToolTipText(objectivesTooltip(here ? null : "About " + legTime(stop.getLegSeconds()),
+				plan.getObjectives().get(stop.getLocation())));
 			return wrapper;
-		}
-	}
-
-	/**
-	 * Right-clicking a stop offers "Don't use ..." for each way its leg uses that can be turned off (its teleport or hop,
-	 * the house, boats on the way; elzerma, 2026-10-20): picked, it's unticked on the Travel tab, and the route is planned
-	 * again without it.
-	 */
-	private final class DontUse extends MouseAdapter
-	{
-		private final JList<Object> list;
-		private final DefaultListModel<Object> model;
-
-		DontUse(JList<Object> list, DefaultListModel<Object> model)
-		{
-			this.list = list;
-			this.model = model;
-		}
-
-		@Override
-		public void mousePressed(MouseEvent e)
-		{
-			show(e);
-		}
-
-		@Override
-		public void mouseReleased(MouseEvent e)
-		{
-			// The menu opens on release on Windows, on press elsewhere
-			show(e);
-		}
-
-		private void show(MouseEvent e)
-		{
-			final int index = list.locationToIndex(e.getPoint());
-			if (!e.isPopupTrigger() || index < 0 || !(model.get(index) instanceof RouteStop))
-			{
-				return;
-			}
-			final RouteStop stop = (RouteStop) model.get(index);
-			if (stop.getWays().isEmpty() || index == 0 && controls.view().isAtFirstStop())
-			{
-				return;
-			}
-			final JPopupMenu menu = new JPopupMenu();
-			for (String key : stop.getWays())
-			{
-				final JMenuItem item = new JMenuItem("Don't use " + AtlasWays.label(key));
-				item.setFont(FontManager.getRunescapeSmallFont());
-				item.addActionListener(a -> turnOff(key));
-				menu.add(item);
-			}
-			menu.show(list, e.getX(), e.getY());
-		}
-
-		/** Unticks the way (or its family) on the Travel tab; saving plans the route again without it. */
-		private void turnOff(String key)
-		{
-			final RunConfig config = settings.editRunConfig();
-			final TravelFamily family = AtlasWays.keyFamily(key);
-			if (family != null)
-			{
-				config.setOn(family, false);
-			}
-			else
-			{
-				config.getWaysOff().add(key);
-			}
-			log.debug("Turned off from the Run tab: {}", key);
-			settings.saveRunConfig();
-			settingsChanged.run();
 		}
 	}
 

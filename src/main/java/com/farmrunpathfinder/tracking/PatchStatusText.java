@@ -51,7 +51,7 @@ public final class PatchStatusText
 				{
 					return crop + " - ready to pick";
 				}
-				if (type == PatchType.FRUIT_TREE)
+				if (type.bearsFruit())
 				{
 					final int fruit = p.getStage();
 					final String count = crop + " - " + fruit + " fruit";

@@ -61,8 +61,7 @@ public class CropDataTest
 	{
 		for (Crop crop : Crop.values())
 		{
-			// Poison ivy is immune to disease: a bush with no payment
-			if (crop.getType().isProtectable() && crop != Crop.POISON_IVY)
+			if (crop.getType().isProtectable())
 			{
 				assertTrue(crop.name(), crop.hasPayment());
 				assertTrue(crop.name(), crop.getPaymentQuantity() > 0);

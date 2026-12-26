@@ -8,8 +8,7 @@ import net.runelite.client.config.ConfigItem;
 
 /**
  * Global settings. The run guidance highlights and colours (SPEC 13.4) are hidden here and edited in the sidebar's
- * Settings > Display with everything else, so each is in one place; the only visible item opens the sidebar. The hidden
- * items' names and descriptions are the sidebar's (docs/plans/fresh-eyes-audit.md, C3).
+ * Account tab with everything else; the only visible item opens the sidebar.
  */
 @ConfigGroup(FarmRunPathfinderConfig.GROUP)
 public interface FarmRunPathfinderConfig extends Config
@@ -21,8 +20,7 @@ public interface FarmRunPathfinderConfig extends Config
 	@ConfigItem(
 		keyName = OPEN_SIDEBAR_KEY,
 		name = "Click to open the sidebar",
-		description = "Every setting is in the Farm Run Pathfinder panel. Click here, or its icon in RuneLite's sidebar, to "
-			+ "open it.",
+		description = "All Farm Run Pathfinder settings are in its sidebar panel. Each click here opens it.",
 		position = 0
 	)
 	default boolean openSidebar()
@@ -45,7 +43,7 @@ public interface FarmRunPathfinderConfig extends Config
 	@ConfigItem(
 		keyName = "hintArrow",
 		name = "Hint arrow to the patch",
-		description = "The game's hint arrow over the patch, also shown on the minimap",
+		description = "Point the game's hint arrow (also on the minimap) at the patch",
 		hidden = true,
 		position = 2
 	)
@@ -57,8 +55,7 @@ public interface FarmRunPathfinderConfig extends Config
 	@ConfigItem(
 		keyName = "highlightGardener",
 		name = "Highlight NPCs",
-		description = "Outline the gardener when paying them, the tool leprechaun when he's needed, and the NPC or object to "
-			+ "use on the way (Renu, a quetzal, a boat, a portal)",
+		description = "Outline the gardener when paying them, and the quetzal after the Civitas teleport",
 		hidden = true,
 		position = 3
 	)
@@ -70,8 +67,7 @@ public interface FarmRunPathfinderConfig extends Config
 	@ConfigItem(
 		keyName = "highlightItems",
 		name = "Highlight items to use",
-		description = "Outline the seed, compost, tool or teleport to use next in your inventory and equipment, and the "
-			+ "teleport's option to pick in its right-click menu or list of places",
+		description = "Outline the seed, compost, tool or teleport to use next in your inventory and equipment",
 		hidden = true,
 		position = 4
 	)
@@ -82,9 +78,8 @@ public interface FarmRunPathfinderConfig extends Config
 
 	@ConfigItem(
 		keyName = "highlightSpell",
-		name = "Highlight the spell or place to pick",
-		description = "Outline the teleport (or Cure Plant) to cast next in your spellbook, and where to go on Renu's, the "
-			+ "quetzal whistle's or a hot air balloon's map. In the item colour.",
+		name = "Highlight the spell to cast",
+		description = "Outline the teleport (or Cure Plant) to cast next in your spellbook",
 		hidden = true,
 		position = 5
 	)
@@ -95,8 +90,8 @@ public interface FarmRunPathfinderConfig extends Config
 
 	@ConfigItem(
 		keyName = "vineHighlights",
-		name = "Growing vine highlights",
-		description = "A growing vine instead of a plain outline round the next thing to click.",
+		name = "Vine highlights",
+		description = "A growing vine round the spell to cast and the bank's Farm run button, instead of a plain outline",
 		hidden = true,
 		position = 10
 	)
@@ -107,9 +102,8 @@ public interface FarmRunPathfinderConfig extends Config
 
 	@ConfigItem(
 		keyName = "shortestPathLines",
-		name = "Walking lines (Shortest Path)",
-		description = "If the Shortest Path plugin is installed, it draws the walk for each \"walk to\" step: walking only, no "
-			+ "teleports. Your own Shortest Path settings come back when the step changes.",
+		name = "Lines (Shortest Path)",
+		description = "Ask the Shortest Path plugin, if installed, to draw the way for every step",
 		hidden = true,
 		position = 9
 	)
@@ -122,7 +116,7 @@ public interface FarmRunPathfinderConfig extends Config
 	@ConfigItem(
 		keyName = "patchColour",
 		name = "Patch colour",
-		description = "The patch, its tile and the compost bin",
+		description = "Outline colour for the patch",
 		hidden = true,
 		position = 6
 	)
@@ -134,8 +128,8 @@ public interface FarmRunPathfinderConfig extends Config
 	@Alpha
 	@ConfigItem(
 		keyName = "npcColour",
-		name = "NPC colour",
-		description = "Gardeners, the tool leprechaun and what to use on the way",
+		name = "Gardener colour",
+		description = "Outline colour for the gardener",
 		hidden = true,
 		position = 7
 	)
@@ -148,7 +142,7 @@ public interface FarmRunPathfinderConfig extends Config
 	@ConfigItem(
 		keyName = "itemColour",
 		name = "Item colour",
-		description = "Items, spells, menu options and places on a travel map",
+		description = "Outline colour for items to use",
 		hidden = true,
 		position = 8
 	)

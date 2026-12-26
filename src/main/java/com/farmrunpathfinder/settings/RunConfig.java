@@ -4,8 +4,9 @@ import com.farmrunpathfinder.data.Crop;
 import com.farmrunpathfinder.data.Location;
 import com.farmrunpathfinder.data.Patch;
 import com.farmrunpathfinder.data.PatchType;
-import com.farmrunpathfinder.data.travel.TravelFamily;
+import com.farmrunpathfinder.data.travel.FairyRingAccess;
 import com.farmrunpathfinder.data.travel.TravelMethod;
+import com.farmrunpathfinder.route.Departure;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -13,7 +14,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import lombok.Data;
 
 /**
@@ -62,53 +62,31 @@ public class RunConfig
 	/** Bring gardener payments noted (one slot each); confirmed preferable in-game. */
 	private boolean payWithNotes = true;
 	/** Run types where the gardener is paid 200 coins to clear a grown tree instead of chopping it. */
-	private Set<PatchType> payToClear = EnumSet.of(PatchType.TREE, PatchType.FRUIT_TREE, PatchType.HARDWOOD, PatchType.CALQUAT,
-		PatchType.CELASTRUS);
-	/** Set once the special trees have joined {@link #payToClear}; null in saves from before sprint 1c. */
+	private Set<PatchType> payToClear = EnumSet.of(PatchType.TREE, PatchType.FRUIT_TREE,
+		PatchType.HARDWOOD, PatchType.CALQUAT);
+	/** Set once hardwoods and calquats have joined {@link #payToClear}; null in saves from before them. */
 	private Boolean specialTreesClearing;
-	/**
-	 * Run types whose grown crop is picked and left growing rather than cleared and replanted (fruit trees, bushes,
-	 * cacti: elzerma, 2026-10-24); none by default, so every run replants as before. Null in saves from before it.
-	 */
-	private Set<PatchType> keepGrowing = EnumSet.noneOf(PatchType.class);
 	private Map<PatchType, Compost> compost = defaultCompost();
 	private int plantCureDoses = 0;
 	private boolean useCurePlant = false;
 	/** Suggest magic secateurs (+10% herb yield) as an optional item. */
 	private boolean recommendEquipmentBoosts = true;
 
-	// Travel. Every stop's way is planned from the travel atlas; nothing the player picks overrules it (elzerma,
-	// 2026-10-20: the Travel tab's per-location list went, and old saves' picks with it)
-	/** Cast teleports from runes at every stop, even when a tablet is held (tablets are used first otherwise). */
+	// Travel
+	/** Chosen method per location; a missing entry means "Auto (best)". */
+	private Map<Location, TravelMethod> travel = new EnumMap<>(Location.class);
+	/** How the chosen method is used (e.g. through the house portal nexus); missing means any way. */
+	private Map<Location, Departure> travelHow = new EnumMap<>(Location.class);
+	/** Old "runes everywhere" setting; now moved into {@link #runesNotTabsAt} for every location on load. */
 	private boolean useRunesNotTabs = false;
-	/**
-	 * Saves from before 2026-10-20 chose runes per stop: any stop turns {@link #useRunesNotTabs} on. Read only, then
-	 * cleared on load.
-	 */
-	private Set<Location> runesNotTabsAt;
+	/** Stops that cast from runes even when a tablet is held (tablets are used first otherwise). */
+	private Set<Location> runesNotTabsAt = EnumSet.noneOf(Location.class);
 	/** Hold back the last charge of rechargeable jewellery (skills necklace, glory, ring of wealth, ...). */
 	private boolean keepLastCharge = false;
-	/** How each stop's way is chosen when ways are close (Travel style). */
+	/** How Auto (best) picks each stop's teleport. */
 	private TravelStyle travelStyle = TravelStyle.FASTEST;
-	/**
-	 * The teleport a guided test needs at a stop (testing/GuidedTests), cast or used directly whenever it can be. Never
-	 * shown or set by the player: the settings put back after the test have none.
-	 */
-	private Map<Location, TravelMethod> testTravel = new EnumMap<>(Location.class);
-	/**
-	 * The Travel tab's families the player turned on or off (sprint T7); one not here has its default. Like the single
-	 * ways and the Wilderness, kept for the account when a preset is applied (elzerma, 2026-10-20).
-	 */
-	private Map<TravelFamily, Boolean> travelFamilies = new EnumMap<>(TravelFamily.class);
-	/** Single ways the player turned off ("don't use this way"), by the atlas's key, e.g. "TELEPORTATION_ITEM|Ectophial". */
-	private Set<String> waysOff = new TreeSet<>();
-	/** Keep the route out of the Wilderness. */
-	private boolean avoidWilderness = true;
-	/**
-	 * Cast a spell from another spellbook after Spellbook Swap or a trip to the house altar, when that's quicker
-	 * (elzerma, 2026-10-20: a tick box beside Avoid the Wilderness, off to start with). Kept for the account like the ways.
-	 */
-	private boolean switchSpellbooks = false;
+	/** Preferred way to get to a fairy ring; null means Auto (the fastest one the player has). */
+	private FairyRingAccess fairyRingWay;
 
 	// Route
 	private RouteMode routeMode = RouteMode.AUTOPILOT;
@@ -118,40 +96,10 @@ public class RunConfig
 	/** Null in saves from before "Anywhere" was the default: the old default (Farming Guild) becomes Anywhere. */
 	private Boolean startAnywhereByDefault;
 	private boolean endNearBank = true;
+	private int staminaDoses = 0;
 	private Outfit outfit = Outfit.NONE;
 	/** During a run, remind the player to drop weeds and empty plant pots. */
 	private boolean remindToDrop = true;
-	/**
-	 * At each stop, once picked, a step to note the produce on the tool leprechaun before planting (patch actions P1; on by
-	 * default, elzerma).
-	 */
-	private boolean noteProduce = true;
-	/**
-	 * After picking herbs, a step to clean the ones the player's Herblore level allows, before noting them (patch actions
-	 * P2; off by default, as elzerma agreed for the "At the patches" settings, 2026-10-24).
-	 */
-	private boolean cleanHerbs;
-	/**
-	 * At stops with a compost bin, empty it when it's ready and fill it with the crops picked there (patch actions P3; off
-	 * by default, as elzerma agreed, 2026-10-24).
-	 */
-	private boolean makeCompost;
-	/** With Make compost, a bin of supercompost is turned into ultracompost with volcanic ash, which the run brings. */
-	private boolean makeUltracompost = true;
-	/**
-	 * The crops picked on the run that go in the compost bins: watermelons by default, which make supercompost; any other
-	 * makes regular compost. Never snape grass (elzerma: worth more sold or for potions).
-	 */
-	private Set<Crop> binCrops;
-	/** Empty buckets after composting: dropped, kept or stored at the tool leprechaun (P1; dropped by default). */
-	private EmptyBuckets emptyBuckets = EmptyBuckets.DROP;
-	/**
-	 * Farming Guild contracts (docs/plans/farming-contracts.md; elzerma, 2026-10-17: "a toggle-able setting for if user
-	 * would like the plugin to build that into a run"): the guild's patches hold the wiki's pre-plants and are left alone
-	 * until a contract asks for them, and the guild stop ends at Guildmaster Jane. Off by default; kept whichever preset
-	 * is applied.
-	 */
-	private boolean farmingContracts;
 	/** Walk instead of teleporting when the walk is only a little slower (saves charges and clicks). */
 	private boolean preferWalking = true;
 
@@ -181,20 +129,12 @@ public class RunConfig
 		enabledTypes = cleanSet(enabledTypes, PatchType.class, originalTypes());
 		disabledPatches = cleanSet(disabledPatches, Patch.class, EnumSet.noneOf(Patch.class));
 		payToClear = cleanSet(payToClear, PatchType.class, EnumSet.noneOf(PatchType.class));
-		// Saves from before sprint 1c never offered the special trees: they start paid to clear, as trees do
 		if (specialTreesClearing == null)
 		{
-			payToClear.addAll(EnumSet.of(PatchType.HARDWOOD, PatchType.CALQUAT, PatchType.CELASTRUS));
+			payToClear.addAll(EnumSet.of(PatchType.HARDWOOD, PatchType.CALQUAT));
 			specialTreesClearing = true;
 		}
-		keepGrowing = cleanSet(keepGrowing, PatchType.class, EnumSet.noneOf(PatchType.class));
-		keepGrowing.removeIf(type -> !type.keepable());
-		if (runesNotTabsAt != null)
-		{
-			// Runes per stop went with the Locations list: runes at any stop means runes at every stop
-			useRunesNotTabs |= !cleanSet(runesNotTabsAt, Location.class, EnumSet.noneOf(Location.class)).isEmpty();
-			runesNotTabsAt = null;
-		}
+		runesNotTabsAt = cleanSet(runesNotTabsAt, Location.class, EnumSet.noneOf(Location.class));
 		if (storageOnByDefault == null)
 		{
 			// They used to default off and most players never found the setting
@@ -210,6 +150,17 @@ public class RunConfig
 		{
 			vaultBanking = VaultBanking.TAKE_ALL_AT_START;
 		}
+		if (useRunesNotTabs)
+		{
+			// "Runes everywhere" became a per-stop choice: keep it on for every stop
+			runesNotTabsAt.addAll(EnumSet.allOf(Location.class));
+			useRunesNotTabs = false;
+		}
+		if (fairyRingWay == FairyRingAccess.NEARBY)
+		{
+			// The nearby ring has its own switch
+			fairyRingWay = null;
+		}
 
 		crops = cleanMap(crops, PatchType.class);
 		crops.entrySet().removeIf(e -> e.getValue().getType() != e.getKey());
@@ -218,21 +169,10 @@ public class RunConfig
 		diseaseFreeHerbs = cleanSet(diseaseFreeHerbs, Crop.class, EnumSet.noneOf(Crop.class));
 		diseaseFreeHerbs.removeIf(c -> c.getType() != PatchType.HERB);
 		protectionOverrides = cleanMap(protectionOverrides, Patch.class);
-		testTravel = cleanMap(testTravel, Location.class);
-		testTravel.entrySet().removeIf(e -> e.getValue().getDestination() != e.getKey());
-		travelFamilies = cleanMap(travelFamilies, TravelFamily.class);
-		final Set<String> off = new TreeSet<>();
-		if (waysOff != null)
-		{
-			for (String key : waysOff)
-			{
-				if (key != null && !key.trim().isEmpty())
-				{
-					off.add(key);
-				}
-			}
-		}
-		waysOff = off;
+		travel = cleanMap(travel, Location.class);
+		travel.entrySet().removeIf(e -> e.getValue().getDestination() != e.getKey());
+		travelHow = cleanMap(travelHow, Location.class);
+		travelHow.keySet().removeIf(l -> !travel.containsKey(l));
 
 		final Map<PatchType, Protection> protectionDefaults = defaultProtection();
 		protection = cleanMap(protection, PatchType.class);
@@ -250,12 +190,6 @@ public class RunConfig
 		{
 			outfit = Outfit.NONE;
 		}
-		if (emptyBuckets == null)
-		{
-			emptyBuckets = EmptyBuckets.DROP;
-		}
-		binCrops = cleanSet(binCrops, Crop.class, EnumSet.of(Crop.WATERMELON));
-		binCrops.removeIf(crop -> crop.getType() != PatchType.ALLOTMENT || crop == Crop.SNAPE_GRASS);
 		if (routeMode == null)
 		{
 			routeMode = RouteMode.AUTOPILOT;
@@ -271,6 +205,7 @@ public class RunConfig
 		}
 
 		dueThresholdPercent = clamp(dueThresholdPercent, 1, 100);
+		staminaDoses = clamp(staminaDoses, 0, 40);
 		plantCureDoses = clamp(plantCureDoses, 0, 40);
 		return this;
 	}
@@ -278,55 +213,6 @@ public class RunConfig
 	public boolean isPatchSelected(Patch patch)
 	{
 		return enabledTypes.contains(patch.getType()) && !disabledPatches.contains(patch);
-	}
-
-	/** This run type's grown crop is picked and left growing, not cleared and replanted (fruit trees, bushes, cacti). */
-	public boolean keepsGrowing(PatchType type)
-	{
-		return type.keepable() && keepGrowing.contains(type);
-	}
-
-	/**
-	 * A grown tree of this type is cleared by paying its gardener rather than chopped: as the player set it, but always
-	 * for a redwood (only Alexandra clears one), never for a spirit tree (dug up) or the crystal tree (no gardener).
-	 */
-	public boolean paysToClear(PatchType type)
-	{
-		switch (type)
-		{
-			case REDWOOD:
-				return true;
-			case SPIRIT_TREE:
-			case CRYSTAL_TREE:
-				return false;
-			default:
-				return payToClear.contains(type);
-		}
-	}
-
-	/** A Travel tab family is on: as the player set it, or its default. */
-	public boolean isOn(TravelFamily family)
-	{
-		return travelFamilies.getOrDefault(family, family.isOnByDefault());
-	}
-
-	public void setOn(TravelFamily family, boolean on)
-	{
-		travelFamilies.put(family, on);
-	}
-
-	/** The families that are off, for the planner (AtlasWays). */
-	public Set<TravelFamily> familiesOff()
-	{
-		final Set<TravelFamily> off = EnumSet.noneOf(TravelFamily.class);
-		for (TravelFamily family : TravelFamily.values())
-		{
-			if (!isOn(family))
-			{
-				off.add(family);
-			}
-		}
-		return off;
 	}
 
 	/** Per-patch protection is switched on. */
@@ -388,6 +274,11 @@ public class RunConfig
 		return choices;
 	}
 
+	public boolean useRunesAt(Location location)
+	{
+		return useRunesNotTabs || runesNotTabsAt.contains(location);
+	}
+
 	private static Map<PatchType, Protection> defaultProtection()
 	{
 		final Map<PatchType, Protection> map = new EnumMap<>(PatchType.class);
@@ -396,16 +287,8 @@ public class RunConfig
 		// elzerma: allotments are protected by a flower in their set by default, changeable per set
 		map.put(PatchType.ALLOTMENT, Protection.FLOWER);
 		map.put(PatchType.HOPS, Protection.COMPOST_ONLY);
-		// Sprint 1b defaults, as for trees (UNCONFIRMED with elzerma): bushes, cacti and seaweed paid for
-		map.put(PatchType.BUSH, Protection.PAY_GARDENER);
-		map.put(PatchType.CACTUS, Protection.PAY_GARDENER);
-		map.put(PatchType.SEAWEED, Protection.PAY_GARDENER);
-		// Sprint 1c, as for trees (UNCONFIRMED with elzerma): the special trees paid for; the crystal tree has no gardener
 		map.put(PatchType.HARDWOOD, Protection.PAY_GARDENER);
 		map.put(PatchType.CALQUAT, Protection.PAY_GARDENER);
-		map.put(PatchType.CELASTRUS, Protection.PAY_GARDENER);
-		map.put(PatchType.REDWOOD, Protection.PAY_GARDENER);
-		map.put(PatchType.SPIRIT_TREE, Protection.PAY_GARDENER);
 		return map;
 	}
 
@@ -418,20 +301,8 @@ public class RunConfig
 		map.put(PatchType.ALLOTMENT, Compost.ULTRACOMPOST);
 		map.put(PatchType.FLOWER, Compost.NONE);
 		map.put(PatchType.HOPS, Compost.ULTRACOMPOST);
-		// Sprint 1b: none where paid and compost only lowers disease; ultracompost where it can't be protected or raises
-		// the harvest (seaweed)
-		map.put(PatchType.BUSH, Compost.NONE);
-		map.put(PatchType.CACTUS, Compost.NONE);
-		map.put(PatchType.MUSHROOM, Compost.ULTRACOMPOST);
-		map.put(PatchType.BELLADONNA, Compost.ULTRACOMPOST);
-		map.put(PatchType.SEAWEED, Compost.ULTRACOMPOST);
-		// Sprint 1c: none on the paid special trees; ultracompost on the crystal tree, whose shards it raises
 		map.put(PatchType.HARDWOOD, Compost.NONE);
 		map.put(PatchType.CALQUAT, Compost.NONE);
-		map.put(PatchType.CELASTRUS, Compost.NONE);
-		map.put(PatchType.REDWOOD, Compost.NONE);
-		map.put(PatchType.SPIRIT_TREE, Compost.NONE);
-		map.put(PatchType.CRYSTAL_TREE, Compost.ULTRACOMPOST);
 		return map;
 	}
 

@@ -47,23 +47,9 @@ Orange is an accent, not a text colour: one orange thing per area at most. Never
 | Reminders (drop weeds, inventory full) | `#ff981f` | `GuidanceOverlay.REMINDER` |
 | Timer note | white | `GuidanceOverlay.TIMER` |
 | Item to wear: outline and "Wear" label | `#40c8ff` sky blue on `#000000aa` | `ItemHighlightOverlay.WEAR_COLOUR` |
-| Teleport needing a right-click: "Right-click" label ("Right" over "click" in an equipment slot, and under a spell in the spellbook, e.g. Camelot Teleport for Seers' or Teleport to House for Outside) | item colour on `#000000aa` | `ItemHighlightOverlay`, `SpellHighlightOverlay` |
-| Option to pick in a teleport item's or spell's right-click menu: its text, no outline | item colour | `TeleportMenuHighlighter` |
 | Patch / NPC / item highlights (player can change) | `#00ffff` / `#ffd700` / `#00ff00`, alpha 220 | `FarmRunAutopilotConfig` |
 
 Wear blue is only for "put this on", so it's never confused with an item to use.
-
-Something to click (the spell, the item to use, a side-panel tab's icon, a button, a place on a travel map) gets the
-growing vine (`run/VineFrame`) while "Growing vine highlights" is on, and a plain outline when it's off. The vine marks
-the one thing to click next: an item to wear keeps its blue outline and "Wear" label, and sends the player to another
-tab only when there's nothing to use. Round an item the vine fits inside its slot (inside a worn item's frame), on one
-slot only: the first holding it, staying there until it's used up, so several buckets of compost aren't a tangle.
-
-Items the player clicks one by one (grimy herbs to clean, the pieces of an outfit to wear) are outlined in every slot
-holding them (`Highlights.everySlotIds`, or the wear outline), and a slot's outline goes as soon as it's clicked,
-not a tick later when the game takes the item away; it comes back if the item is still there four ticks on, as after a
-misclick (elzerma, 2026-10-30). Picking "Use" doesn't count, as it only picks the item up to use on something. Any new
-step with several items to click works this way.
 
 ### Bank tab
 
@@ -106,7 +92,6 @@ All RuneScape fonts from `FontManager`. No other fonts, no added bold.
 | Inside a card | 4 top/bottom, 7 sides (+3 for an accent bar) |
 | Between cards, rows and sections | 3 |
 | Above / below a heading | 8 / 3 |
-| Rows under a group header (the help list's tests), set in from it | 10 |
 | Section content | 3 top, 2 sides |
 | Tick box margin | 3 above and below; 5 between box and text |
 | Under the Trees / Fruit / Herbs row | 5 |
@@ -121,24 +106,12 @@ Keep to these numbers; if something looks cramped, change it here and in the cod
 - **Group header** (`Card.groupHeader`): a hoverable card with a chevron (right closed, down open), the title,
   and a count on the right ("3 of 7 due", "2 to try"). Remembers open/closed (`settings.isSectionOpen`).
 - **Section** (`CollapsibleSection`): the same header style with a faint "(?)" when it has an explanation on
-  hover. It can lead with a group's tick box (`lead`), as a Farm tab patch type does.
+  hover.
 - **One-line row** (`ExpandableRow`): name left, short value right, full value on hover, controls when opened.
-- **One-line setting** (`SetupPanel.labeled(name, control, width)`): the name on the left in a column as wide as the
-  section's longest name (`SetupPanel.labelWidth`), its drop-down filling the rest, e.g. "Trees [Magic (75)]". Used
-  wherever the values fit beside the name (Farm > Crops, Compost and cures, Protection; Travel > Route); a setting
-  whose values are long (a place, "Store them at the tool leprechaun") keeps its name above a full-width drop-down. Run
-  types are named as on the Run tab, plural ("Fruit trees"), but "Hardwood" and "Celastrus" without "trees", so every
-  crop fits beside them.
-- **Short lists** (`SetupPanel.twoPerRow`, `halfCheckBox`): tick boxes two to a row, each row as tall as its own
-  text: patches, herbs, the grown-crop choices, your house's fairy ring and spirit tree, nexus destinations.
-- **Subheader** (`SetupPanel.subheader`): a heading inside a section, in the normal font; with an explanation, the
-  same faint "(?)" as a section (`Style.HELP_MARK`) and the explanation on hover.
 - **Buttons** (`Style`): plain (darker grey, lighter on hover), primary (orange, dark text, slim; the main
   action on screen: Build run, Start now, Start test), danger (muted red, white text: Stop).
 - **Drop-downs and number boxes** (`Style.combo`, `Style.spinner`): darker grey, medium grey outline, orange
   outline while focused, plain arrow.
-- **Colour swatches** (Settings > Display): at the right of the row of the highlight they colour, opening RuneLite's
-  colour picker; the swatch's hover says everything that colour is used for.
 - **Tick boxes** (`Style.checkBox`, 12 px, drawn by us):
 
   | State | Look |
@@ -146,18 +119,14 @@ Keep to these numbers; if something looks cramped, change it here and in the cod
   | Can be ticked | darker grey, grey outline |
   | Hover | orange outline |
   | Ticked by you (can untick) | orange fill, dark tick |
-  | Some of a group on, some off (a Travel tab family, a Farm tab patch type; `SetupPanel.groupBox`, `Style.partial`) | orange fill, dark dash |
   | Locked: seen done or read from the game | green fill, dark tick |
   | Not possible yet | dark grey, faint outline |
 
-- **Links** ("Manage", "Show me", "See every report on GitHub", "Rescan"): small font, white, underlined, hand cursor
-  (`SetupPanel.link`); one at the end of a line of text with `SetupPanel.lineWithLink` ("Last scanned … Rescan").
+- **Links** ("Manage", "Show me", "See every report on GitHub"): small font, white, underlined, hand cursor.
 - **Tab bar** (`TabBar`, `TabIcon`): five boxed buttons sharing the width (darker grey, lighter on hover), each
   with an icon (play, sprout, map pin, person, solid gear), grey; the selected one's icon orange with an orange
-  line along its bottom; the tab's name on hover, looking like a tooltip but shown whichever window is active
-  (RuneLite shows its tooltips only while its window is the active one).
-- **Tooltips**: wrapped to about the sidebar's width (`UiText.wrap(text, 250)`, route tooltips 190). The kit wraps
-  tick boxes' and drop-down choices' hovers itself (`SetupPanel.checkBox`, `ChoiceRenderer`), so pass them plain text.
+  line along its bottom; the tab's name on hover.
+- **Tooltips**: wrapped to about the sidebar's width (`UiText.wrap(text, 250)`, route tooltips 190).
 
 ## 6. Words
 

@@ -1,8 +1,6 @@
 package com.farmrunpathfinder.ui;
 
 import net.runelite.client.util.LinkBrowser;
-import net.runelite.client.RuneLiteProperties;
-import com.farmrunpathfinder.testing.TestReport;
 import com.farmrunpathfinder.FarmRunPathfinderConfig;
 import com.farmrunpathfinder.access.AccessChecker;
 import com.farmrunpathfinder.access.AccessSnapshot;
@@ -11,7 +9,6 @@ import com.farmrunpathfinder.data.Patch;
 import com.farmrunpathfinder.data.Requirement;
 import com.farmrunpathfinder.data.SupplyItems;
 import com.farmrunpathfinder.data.Unlock;
-import com.farmrunpathfinder.data.poh.HousePortal;
 import com.farmrunpathfinder.data.travel.DailyLimits;
 import com.farmrunpathfinder.data.travel.TravelItem;
 import com.farmrunpathfinder.data.travel.TravelMethod;
@@ -21,12 +18,10 @@ import com.farmrunpathfinder.settings.RunConfig;
 import com.farmrunpathfinder.settings.SettingsStore;
 import com.farmrunpathfinder.supply.Holdings;
 import com.farmrunpathfinder.supply.LeprechaunItem;
-import com.farmrunpathfinder.testing.TestRunner;
 import com.farmrunpathfinder.tracking.PatchTracker;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FontMetrics;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,7 +30,6 @@ import java.util.Set;
 import java.util.function.Supplier;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -55,9 +49,8 @@ class SettingsPage extends SetupPanel
 {
 	/** Section titles, also how other tabs open them. */
 	static final String DEBUG = "Debug";
-	static final String TESTING = "Help improve this plugin";
-	/** A highlight colour's swatch, at the right of its tick box's row. */
-	private static final int SWATCH_WIDTH = 40;
+	static final String TESTING = "Report a problem";
+	static final String ISSUES_URL = "https://github.com/LorneVarga/farm-run-pathfinder/issues";
 
 	private final PatchDebugPanel patchDebugPanel;
 	/** The Detected lines, refilled without rebuilding the page. */
@@ -65,17 +58,10 @@ class SettingsPage extends SetupPanel
 	/** What the Reset button does; null until set. */
 	private Runnable resetRunSettings;
 	private Runnable resetEverything;
-	/** Runs guided tests for the help list in Testing; null until shown. */
-	private TestRunner testRunner;
-	private Runnable showRunTab;
-	/** The help list as last drawn, to scroll to it. */
-	private JComponent helpListShown;
 	/** Preset management, its own page shown as this tab's first section. */
 	private final PresetsPage presets;
 	/** Run guidance settings (highlights, colours, walking lines). */
 	private final GuidanceSettings guidance;
-	/** The current plan for "Report a problem", or null until the panel provides it. */
-	private Supplier<List<String>> problemSummary;
 
 	SettingsPage(SettingsStore settings, AccessChecker accessChecker, PatchTracker patchTracker, Runnable changed,
 		GuidanceSettings guidance, PresetsPage presets)
@@ -83,7 +69,7 @@ class SettingsPage extends SetupPanel
 		super(settings, accessChecker, changed);
 		this.guidance = guidance;
 		this.presets = presets;
-		this.patchDebugPanel = new PatchDebugPanel(patchTracker, settings);
+		this.patchDebugPanel = new PatchDebugPanel(patchTracker);
 		detected.setLayout(new BoxLayout(detected, BoxLayout.Y_AXIS));
 		detected.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		rebuild();
@@ -108,21 +94,6 @@ class SettingsPage extends SetupPanel
 		add(debugSection(config));
 		add(resetSection());
 		add(testingSection());
-		if (testRunner != null && testRunner.isDeveloperMode())
-		{
-			add(devChecksSection());
-		}
-	}
-
-	/** Developer client only: the developer's own guided checks, apart from the players' help list. */
-	private JComponent devChecksSection()
-	{
-		final CollapsibleSection s = section("Dev checks");
-		s.addContent(note("Your own checks, never shown to players. Start one: the Run tab walks you through it and "
-			+ "your settings are put back after. The result goes to your clipboard, the log has the details, and check "
-			+ "screenshots are saved as you go."));
-		s.addContent(HelpWanted.devList(settings, testRunner, showRunTab));
-		return s;
 	}
 
 	/** Open the Presets section and scroll to it. Swing thread. */
@@ -139,29 +110,6 @@ class SettingsPage extends SetupPanel
 		patchDebugPanel.refresh();
 	}
 
-	/** Show the help list in Testing. */
-	void showHelpList(TestRunner testRunner, Runnable showRunTab)
-	{
-		this.testRunner = testRunner;
-		this.showRunTab = showRunTab;
-		rebuild();
-	}
-
-	/** Open Testing and scroll to the help list. Swing thread. */
-	void revealHelpList()
-	{
-		settings.setSectionOpen(TESTING, true);
-		rebuild();
-		SwingUtilities.invokeLater(() ->
-		{
-			final JComponent list = helpListShown;
-			if (list != null)
-			{
-				list.scrollRectToVisible(new Rectangle(0, 0, list.getWidth(), list.getHeight()));
-			}
-		});
-	}
-
 	/** Re-read what the plugin has detected, without rebuilding the page. Call on the Swing thread. */
 	void refreshDetected()
 	{
@@ -175,8 +123,7 @@ class SettingsPage extends SetupPanel
 		else
 		{
 			addDetected("Spellbook", access.getSpellbook() != null ? title(access.getSpellbook().name()) : "Unknown",
-				"Read from the game. Teleports on another spellbook use tablets, or are cast after a switch with Travel > "
-					+ "Switch spellbook to cast on.");
+				"Read from the game; teleports on another spellbook are used as tablets");
 
 			final boolean rings = access.getUnlocks().contains(Unlock.FAIRY_RINGS);
 			final boolean elite = access.isMet(Requirement.diary(AchievementDiary.LUMBRIDGE_DRAYNOR,
@@ -186,7 +133,6 @@ class SettingsPage extends SetupPanel
 				"From Fairytale II; a dramen or lunar staff is needed until the Elite Lumbridge & Draynor diary");
 			addDetected("Spirit trees", access.getUnlocks().contains(Unlock.SPIRIT_TREES) ? "Unlocked" : "Not unlocked",
 				"From Tree Gnome Village");
-			addHouse(access);
 			for (Unlock unlock : Unlock.values())
 			{
 				// Confirmed game values, so these aren't in Unlocks to tick
@@ -264,15 +210,12 @@ class SettingsPage extends SetupPanel
 		final JPanel row = new JPanel(new BorderLayout(6, 0));
 		row.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		row.setBorder(new EmptyBorder(1, 0, 1, 0));
-		// The value is as wide as its text, up to half the row, and the name gets the rest, so long names wrap less
-		// (docs/plans/fresh-eyes-audit.md, S6)
-		final FontMetrics metrics = new JLabel().getFontMetrics(FontManager.getRunescapeSmallFont());
-		final int valueWidth = Math.min(metrics.stringWidth(value), CONTROL_WIDTH / 2);
-		final JLabel name = new JLabel(wrap(what, CONTROL_WIDTH - valueWidth - 12));
+		// Both columns wrap: the value column is CONTROL_WIDTH - 90 wide, so the name gets the rest
+		final JLabel name = new JLabel(wrap(what, 80));
 		name.setVerticalAlignment(JLabel.TOP);
 		name.setForeground(Color.WHITE);
 		name.setFont(FontManager.getRunescapeSmallFont());
-		final JLabel shown = new JLabel(metrics.stringWidth(value) <= valueWidth ? value : wrap(value, valueWidth));
+		final JLabel shown = new JLabel(wrap(value, CONTROL_WIDTH - 90));
 		shown.setVerticalAlignment(JLabel.TOP);
 		shown.setForeground(ColorScheme.TEXT_COLOR);
 		shown.setFont(FontManager.getRunescapeSmallFont());
@@ -282,28 +225,6 @@ class SettingsPage extends SetupPanel
 		row.setAlignmentX(LEFT_ALIGNMENT);
 		row.setMaximumSize(new Dimension(CONTROL_WIDTH, row.getPreferredSize().height));
 		detected.add(row);
-	}
-
-	/** Where the house is and how Teleport to House lands, read from the game (elzerma, 2026-10-22: here, not My house). */
-	private void addHouse(AccessSnapshot access)
-	{
-		if (!access.hasHouse())
-		{
-			addDetected("House", "None", "Read from the game: you have no house, so the route won't use one");
-			return;
-		}
-		final HousePortal portal = access.getHousePortal();
-		if (portal != null)
-		{
-			addDetected("House", portal.getDisplayName(), "Read from the game: where your house portal is");
-		}
-		else
-		{
-			addDetected("House", "Unknown place", "Read from the game, but the plugin doesn't know this place yet, so "
-				+ "the route won't leave your house by its door. Use Report a problem so it can be added.");
-		}
-		addDetected("Teleport to House", access.isHouseTeleportOutside() ? "Lands outside" : "Lands inside",
-			"Read from the game: your house's teleport setting");
 	}
 
 	/** How the run is shown in game: highlights, colours and reminders. */
@@ -326,8 +247,9 @@ class SettingsPage extends SetupPanel
 	 */
 	private JComponent debugSection(RunConfig config)
 	{
-		// No section hover: its headings say what's in it (docs/plans/fresh-eyes-audit.md, X11)
 		final CollapsibleSection s = section(DEBUG);
+		s.help("What the plugin worked out by itself, and tools for checking it. Hover a line to see how it was "
+			+ "worked out.");
 		s.addContent(subheader("Detected"));
 		s.addContent(detected);
 		refreshDetected();
@@ -353,61 +275,17 @@ class SettingsPage extends SetupPanel
 		return s;
 	}
 
-	/** The help list and guided tests, last on the tab (elzerma). */
 	private JComponent testingSection()
 	{
 		final CollapsibleSection s = section(TESTING);
-		// Said here, where people come to read it (elzerma): what everything in this section has in common, then each
-		// part with its own explanation, the guided tests under their heading; shorter, same facts, and the report named
-		// once, by its button (docs/plans/fresh-eyes-audit.md, S3 and X12)
-		s.addContent(note("Each opens a GitHub issue in your browser with the details filled in. Nothing is sent until "
-			+ "you submit it (a free GitHub account is needed), and it never has your name or account in it."));
-
-		// Reporting a problem (issue #17): the Bug form with the plan filled in. Run times aren't shared: they're the
-		// player's own, for the estimate and their personal best (elzerma, 2026-10-17)
-		s.addContent(divider());
-		s.addContent(note("Something wrong with a run? The report has your current plan (stops, travel, supplies); you "
-			+ "add what happened."));
+		s.addContent(note("Something wrong with a run? Describe it on GitHub: your browser opens the plugin's issues page. "
+			+ "The plugin itself sends nothing."));
 		final JButton report = smallButton("Report a problem");
-		report.setToolTipText(UiText.tooltip("Opens GitHub's bug form with the plugin version and your current plan "
-			+ "filled in. No bank counts, levels or location. Nothing is sent unless you submit it.", 250));
-		report.addActionListener(e -> LinkBrowser.browse(TestReport.problemUrl(RuneLiteProperties.getVersion(),
-			problemSummary.get())));
-		report.setEnabled(problemSummary != null);
+		report.addActionListener(e -> LinkBrowser.browse(ISSUES_URL));
 		s.addContent(report);
-		s.addContent(divider());
-		if (testRunner != null)
-		{
-			s.addContent(subheader("Guided tests"));
-			s.addContent(note(testRunner.asDeveloper()
-				? "Start a test: the Run tab walks you through it and your settings are put back afterwards. The "
-					+ "result is copied to your clipboard to paste to Claude."
-				: "Features I couldn't try myself, a few minutes each. The Run tab walks you through: it sets what it "
-					+ "needs (your settings come back after), says what to bring and asks Yes or No. If you're missing "
-					+ "something, it stops and nothing is reported."));
-			if (testRunner.isDeveloperMode())
-			{
-				// Dev client only: see the help list and the end of a test the way players do
-				s.addContent(checkBox("Preview as a player", !testRunner.asDeveloper(), true,
-					"Show the help list and test reports the way players see them (dev client only)", on ->
-					{
-						testRunner.setPreviewAsPlayer(on);
-						SwingUtilities.invokeLater(changed);
-					}));
-			}
-			helpListShown = HelpWanted.list(settings, testRunner.asDeveloper(), testRunner, showRunTab,
-				() -> SwingUtilities.invokeLater(this::rebuild));
-			s.addContent(helpListShown);
-		}
 		return s;
 	}
 
-	/** Where "Report a problem" gets the current plan from. */
-	void showProblemReport(Supplier<List<String>> problemSummary)
-	{
-		this.problemSummary = problemSummary;
-		rebuild();
-	}
 
 	/** Set what the Reset button does. */
 	void setResetActions(Runnable runSettings, Runnable everything)
@@ -424,7 +302,7 @@ class SettingsPage extends SetupPanel
 		final Object[] options = {runOnly, all, "Cancel"};
 		final int choice = JOptionPane.showOptionDialog(this,
 			"<html>Run settings: the Farm and Travel tabs and the highlights.<br>"
-				+ "Everything: also your house, unlocks, presets, tracked charges and run times.<br><br>"
+				+ "Everything: also your house, unlocks, presets, tracked charges and learned run times.<br><br>"
 				+ "This can't be undone.</html>",
 			"Reset Farm Run Pathfinder", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options,
 			options[2]);
@@ -442,59 +320,48 @@ class SettingsPage extends SetupPanel
 	private void addGuidance(CollapsibleSection s)
 	{
 		final FarmRunPathfinderConfig c = guidance.get();
-		// Each colour on the row of the highlight it colours (docs/plans/fresh-eyes-audit.md, S1)
-		s.addContent(withColour("Highlight the patch", c.highlightPatch(),
-			"Outline the patch the current step is about", "highlightPatch",
-			"Patch colour", c.patchColour(), "patchColour", "Patch colour: the patch, its tile and the compost bin"));
+		s.addContent(checkBox("Highlight the patch", c.highlightPatch(), true,
+			"Outline the patch the current step is about", on -> guidance.set("highlightPatch", on)));
 		s.addContent(checkBox("Hint arrow to the patch", c.hintArrow(), true,
 			"The game's hint arrow over the patch, also shown on the minimap", on -> guidance.set("hintArrow", on)));
-		s.addContent(withColour("Highlight NPCs", c.highlightGardener(),
-			"Outline the gardener when paying them, the tool leprechaun when he's needed, and the NPC or object to use on "
-				+ "the way (Renu, a quetzal, a boat, a portal)", "highlightGardener",
-			"NPC colour", c.npcColour(), "npcColour", "NPC colour: gardeners, the tool leprechaun and what to use on the way"));
-		s.addContent(withColour("Highlight items to use", c.highlightItems(),
-			"Outline the seed, compost, tool or teleport to use next in your inventory and equipment, and the teleport's "
-				+ "option to pick in its right-click menu or list of places", "highlightItems",
-			"Item colour", c.itemColour(), "itemColour", "Item colour: items, spells, menu options and places on a travel map"));
-		s.addContent(checkBox("Highlight the spell or place to pick", c.highlightSpell(), true,
-			"Outline the teleport (or Cure Plant) to cast next in your spellbook, and where to go on Renu's, the quetzal "
-				+ "whistle's or a hot air balloon's map. In the item colour.", on -> guidance.set("highlightSpell", on)));
-		// The other highlights' hovers say what's outlined (docs/plans/fresh-eyes-audit.md, X10)
+		s.addContent(checkBox("Highlight NPCs", c.highlightGardener(), true,
+			"Outline the gardener when paying them, and the quetzal after the Civitas teleport",
+			on -> guidance.set("highlightGardener", on)));
+		s.addContent(checkBox("Highlight items to use", c.highlightItems(), true,
+			"Outline the seed, compost, tool or teleport to use next in your inventory and equipment",
+			on -> guidance.set("highlightItems", on)));
+		s.addContent(checkBox("Highlight the spell to cast", c.highlightSpell(), true,
+			"Outline the teleport (or Cure Plant) to cast next in your spellbook", on -> guidance.set("highlightSpell", on)));
 		s.addContent(checkBox("Growing vine highlights", c.vineHighlights(), true,
-			"A growing vine instead of a plain outline round the next thing to click.",
-			on -> guidance.set("vineHighlights", on)));
-		s.addContent(checkBox("Walking lines (Shortest Path)", c.shortestPathLines(), true,
-			"If the Shortest Path plugin is installed, it draws the walk for each \"walk to\" step: walking only, no "
-				+ "teleports. Your own Shortest Path settings come back when the step changes.",
+			"A vine that grows, flowers and wilts round the spell to cast and the bank's Farm run button. Untick for a "
+				+ "plain outline.", on -> guidance.set("vineHighlights", on)));
+		s.addContent(checkBox("Lines (Shortest Path)", c.shortestPathLines(), true,
+			"If the Shortest Path plugin is installed, it draws the way for every step, by the teleport or ride the step "
+				+ "says. Your own Shortest Path settings come back when the step changes.",
 			on -> guidance.set("shortestPathLines", on)));
+		s.addContent(colourRow("Patch colour", c.patchColour(), "patchColour"));
+		s.addContent(colourRow("NPC colour", c.npcColour(), "npcColour"));
+		s.addContent(colourRow("Item colour", c.itemColour(), "itemColour"));
 	}
 
-	/**
-	 * A highlight's tick box with its colour's swatch at the right of the row, which opens RuneLite's colour picker.
-	 *
-	 * @param key the highlight's config item; {@code colourKey} its colour's
-	 */
-	private JComponent withColour(String text, boolean on, String tooltip, String key, String colourName, Color colour,
-		String colourKey, String colourTooltip)
+	/** A label with a colour swatch that opens RuneLite's colour picker. */
+	private JComponent colourRow(String text, Color colour, String key)
 	{
 		final JPanel row = new JPanel(new BorderLayout(6, 0));
 		row.setBackground(ColorScheme.DARK_GRAY_COLOR);
-		final JCheckBox box = checkBox(text, on, true, tooltip, ticked -> guidance.set(key, ticked));
-		// Wrapped short of the swatch
-		box.setText(wrap(text, CONTROL_WIDTH - 30 - SWATCH_WIDTH - 6));
+		row.setBorder(new EmptyBorder(1, 0, 1, 0));
+		final JLabel label = new JLabel(text);
+		label.setForeground(Color.WHITE);
+		label.setFont(FontManager.getRunescapeSmallFont());
 		final JButton swatch = new JButton();
 		swatch.setFocusPainted(false);
 		swatch.setBackground(colour);
-		swatch.setPreferredSize(new Dimension(SWATCH_WIDTH, 20));
-		swatch.setToolTipText(UiText.tooltip(colourTooltip, 250));
-		swatch.addActionListener(e -> guidance.pickColour(this, colourName, swatch.getBackground(), colourKey,
+		swatch.setPreferredSize(new Dimension(40, 20));
+		swatch.setToolTipText("Change the " + text.toLowerCase());
+		swatch.addActionListener(e -> guidance.pickColour(this, text, swatch.getBackground(), key,
 			swatch::setBackground));
-		final JPanel right = new JPanel(new BorderLayout());
-		right.setOpaque(false);
-		right.add(swatch, BorderLayout.CENTER);
-		right.setBorder(new EmptyBorder(1, 0, 1, 0));
-		row.add(box, BorderLayout.CENTER);
-		row.add(right, BorderLayout.EAST);
+		row.add(label, BorderLayout.CENTER);
+		row.add(swatch, BorderLayout.EAST);
 		row.setMaximumSize(new Dimension(CONTROL_WIDTH, row.getPreferredSize().height));
 		row.setAlignmentX(LEFT_ALIGNMENT);
 		return row;

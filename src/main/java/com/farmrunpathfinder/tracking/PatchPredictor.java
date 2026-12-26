@@ -16,6 +16,9 @@ import com.farmrunpathfinder.data.PatchType;
  */
 public final class PatchPredictor
 {
+	/** A grown fruit tree holds 0-6 fruit. */
+	static final int FRUIT_STAGES = 7;
+
 	private PatchPredictor()
 	{
 	}
@@ -35,11 +38,11 @@ public final class PatchPredictor
 			tickMinutes = crop.getTickMinutes();
 			stages = crop.getStages();
 		}
-		else if (state == PatchState.HARVESTABLE && patch.getType().regrows() && crop != null)
+		else if (state == PatchState.HARVESTABLE && patch.getType().bearsFruit())
 		{
-			// Fruit, berries and cactus spines regrow one at a time (RuneLite Produce's regrow ticks)
-			tickMinutes = crop.getRegrowMinutes();
-			stages = crop.getHarvestStages();
+			// The wiki says 20 minutes for a calquat fruit; RuneLite has no timer for it
+			tickMinutes = patch.getType() == PatchType.CALQUAT ? 20 : Crop.FRUIT_REGROW_MINUTES;
+			stages = FRUIT_STAGES;
 		}
 
 		if (leagues)

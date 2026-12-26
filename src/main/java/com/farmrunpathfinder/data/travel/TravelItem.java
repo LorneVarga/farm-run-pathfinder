@@ -6,7 +6,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import lombok.Getter;
-import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.Quest;
 import net.runelite.api.Skill;
 import net.runelite.api.gameval.ItemID;
@@ -77,6 +76,10 @@ public enum TravelItem
 	MAX_CAPE("Max cape", needs(Requirement.allSkills(99)), ItemID.SKILLCAPE_MAX, ItemID.SKILLCAPE_MAX_WORN),
 	ACHIEVEMENT_DIARY_CAPE("Achievement diary cape", needs(Requirement.allDiaries(AchievementDiary.Tier.ELITE)),
 		ItemID.SKILLCAPE_AD, ItemID.SKILLCAPE_AD_TRIMMED),
+	DIGSITE_PENDANT("Digsite pendant", needs(Requirement.quest(Quest.BONE_VOYAGE)), ItemID.NECKLACE_OF_DIGSITE_1,
+		ItemID.NECKLACE_OF_DIGSITE_2, ItemID.NECKLACE_OF_DIGSITE_3, ItemID.NECKLACE_OF_DIGSITE_4, ItemID.NECKLACE_OF_DIGSITE_5),
+	TAI_BWO_WANNAI_SCROLL("Tai bwo wannai teleport", needs(Requirement.quest(Quest.TAI_BWO_WANNAI_TRIO)),
+		ItemID.TELEPORTSCROLL_TAIBWO),
 	TAVERLEY_TABLET("Taverley teleport tablet", ItemID.NZONE_TELETAB_TAVERLEY),
 	BRIMHAVEN_TABLET("Brimhaven teleport tablet", ItemID.NZONE_TELETAB_BRIMHAVEN),
 	HOSIDIUS_TABLET("Hosidius teleport tablet", ItemID.NZONE_TELETAB_KOUREND);
@@ -118,33 +121,7 @@ public enum TravelItem
 		CAPE,
 		HANDS,
 		SHIELD,
-		WEAPON;
-
-		/** The slot for the game's equipment slot index ({@link EquipmentInventorySlot}), or null for one not planned. */
-		public static WearSlot of(int slotIdx)
-		{
-			if (slotIdx == EquipmentInventorySlot.RING.getSlotIdx())
-			{
-				return RING;
-			}
-			if (slotIdx == EquipmentInventorySlot.AMULET.getSlotIdx())
-			{
-				return NECK;
-			}
-			if (slotIdx == EquipmentInventorySlot.CAPE.getSlotIdx())
-			{
-				return CAPE;
-			}
-			if (slotIdx == EquipmentInventorySlot.GLOVES.getSlotIdx())
-			{
-				return HANDS;
-			}
-			if (slotIdx == EquipmentInventorySlot.SHIELD.getSlotIdx())
-			{
-				return SHIELD;
-			}
-			return slotIdx == EquipmentInventorySlot.WEAPON.getSlotIdx() ? WEAPON : null;
-		}
+		WEAPON
 	}
 
 	/** The equipment slot it's worn in, or null if it can't be worn. */

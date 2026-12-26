@@ -39,33 +39,10 @@ public class StepAdvisorTest
 		assertEquals(StepAdvisor.Action.INSPECT, action(herb(false), null));
 		assertEquals(StepAdvisor.Action.PICK, action(herb(false), live(p, Crop.RANARR, PatchState.HARVESTABLE, 2)));
 		assertEquals(StepAdvisor.Action.RAKE, action(herb(false), live(p, null, PatchState.WEEDS, 2)));
-		// Planted first, then composted while growing (elzerma, 2026-10-28)
-		assertEquals("Plant: Ranarr seed", StepAdvisor.advise(herb(false), live(p, null, PatchState.EMPTY, 0)).getText());
-		assertEquals(StepAdvisor.Action.COMPOST, action(herb(false), live(p, Crop.RANARR, PatchState.GROWING, 0)));
+		assertEquals(StepAdvisor.Action.COMPOST, action(herb(false), live(p, null, PatchState.EMPTY, 0)));
+		assertEquals("Plant: Ranarr seed", StepAdvisor.advise(herb(true), live(p, null, PatchState.EMPTY, 0)).getText());
 		assertEquals(StepAdvisor.Action.DONE, action(herb(true), live(p, Crop.RANARR, PatchState.GROWING, 0)));
 		assertEquals(StepAdvisor.Action.CLEAR_DEAD, action(herb(false), live(p, null, PatchState.DEAD, 1)));
-	}
-
-	@Test
-	public void aBushIsReplantedOrPickedAndLeftGrowing()
-	{
-		final Patch p = Patch.CHAMPIONS_GUILD_BUSH;
-		final StepAdvisor.PatchGoal replant = new StepAdvisor.PatchGoal(p, Crop.REDBERRY, "Redberry seed", Compost.NONE,
-			true, "4 x Cabbages(10)", false, false, true, false, false);
-		final StepAdvisor.PatchGoal keep = new StepAdvisor.PatchGoal(p, Crop.REDBERRY, "Redberry seed", Compost.NONE,
-			true, "4 x Cabbages(10)", false, false, true, false, true);
-		assertEquals("Check the health of the redberry bush (replanting: Redberry seed)",
-			StepAdvisor.advise(replant, live(p, Crop.REDBERRY, PatchState.CHECK_HEALTH, 5)).getText());
-		assertEquals("Check the health of the redberry bush",
-			StepAdvisor.advise(keep, live(p, Crop.REDBERRY, PatchState.CHECK_HEALTH, 5)).getText());
-		assertEquals("Pick the redberries (4 left)",
-			StepAdvisor.advise(keep, live(p, Crop.REDBERRY, PatchState.HARVESTABLE, 4)).getText());
-		// Picked bare: left growing, or dug up to replant
-		assertEquals(StepAdvisor.Action.DONE, action(keep, live(p, Crop.REDBERRY, PatchState.HARVESTABLE, 0)));
-		assertEquals("Dig up the redberry bush with your spade to replant",
-			StepAdvisor.advise(replant, live(p, Crop.REDBERRY, PatchState.HARVESTABLE, 0)).getText());
-		assertEquals("Fruit tree: pick papaya", StepAdvisor.objectives(Patch.CATHERBY_FRUIT_TREE,
-			live(Patch.CATHERBY_FRUIT_TREE, Crop.PAPAYA, PatchState.HARVESTABLE, 3), Crop.PAPAYA, true));
 	}
 
 	@Test
@@ -85,7 +62,7 @@ public class StepAdvisorTest
 		final Patch p = Patch.TAVERLEY_TREE;
 		assertEquals(StepAdvisor.Action.CHECK_HEALTH,
 			action(tree(true, false), live(p, Crop.MAGIC, PatchState.CHECK_HEALTH, 12)));
-		assertEquals("Ask Alain to remove the magic tree (200 coins)",
+		assertEquals("Ask Alain to remove the tree (200 coins)",
 			StepAdvisor.advise(tree(true, false), live(p, Crop.MAGIC, PatchState.HARVESTABLE, 0)).getText());
 		assertEquals(StepAdvisor.Action.CHOP, action(tree(false, false), live(p, Crop.MAGIC, PatchState.HARVESTABLE, 0)));
 		assertEquals(StepAdvisor.Action.DIG_STUMP, action(tree(false, false), live(p, Crop.MAGIC, PatchState.STUMP, 0)));

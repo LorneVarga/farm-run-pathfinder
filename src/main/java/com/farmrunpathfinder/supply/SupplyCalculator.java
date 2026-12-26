@@ -2,8 +2,6 @@ package com.farmrunpathfinder.supply;
 
 import com.farmrunpathfinder.access.AccessSnapshot;
 import com.farmrunpathfinder.data.AchievementDiary;
-import com.farmrunpathfinder.data.BinState;
-import com.farmrunpathfinder.data.CompostBin;
 import com.farmrunpathfinder.data.Crop;
 import com.farmrunpathfinder.data.Location;
 import com.farmrunpathfinder.data.Patch;
@@ -16,13 +14,10 @@ import com.farmrunpathfinder.data.travel.FairyRingAccess;
 import com.farmrunpathfinder.data.travel.Rune;
 import com.farmrunpathfinder.data.travel.RuneAmount;
 import com.farmrunpathfinder.data.travel.Spell;
-import com.farmrunpathfinder.data.travel.TravelFamily;
 import com.farmrunpathfinder.data.travel.TravelItem;
 import com.farmrunpathfinder.data.travel.TravelKind;
 import com.farmrunpathfinder.data.travel.TravelMethod;
-import com.farmrunpathfinder.route.AtlasLeg;
 import com.farmrunpathfinder.route.ChargeBudget;
-import com.farmrunpathfinder.route.ContractPlanner;
 import com.farmrunpathfinder.route.Departure;
 import com.farmrunpathfinder.route.Route;
 import com.farmrunpathfinder.route.RouteStop;
@@ -36,9 +31,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -57,23 +50,19 @@ public final class SupplyCalculator
 	public static final int INVENTORY_SLOTS = 28;
 	/** A typical herb harvest with compost (3 to 18 is possible). */
 	public static final int HERBS_PER_PATCH = 8;
-	/**
-	 * A typical allotment harvest, for the guide's room checks: elzerma's watermelon allotments with ultracompost gave 13 to
-	 * 27, 19 on average, over the runs of 2026-10-30 and 31 ("Yes, use 19").
-	 */
-	public static final int ALLOTMENT_HARVEST = 19;
 	public static final int FRUIT_PER_TREE = 6;
+	private static final int STAMINA_DOSES_PER_POTION = 4;
 	private static final String[] ORDINALS = {"1st", "2nd", "3rd"};
 
 	// Where each kind of line is changed, shown in its tooltip
 	private static final String CROPS = "Farm > Crops";
 	private static final String RUN_OPTIONS = "Farm > Extras to bring";
+	private static final String TRAVEL_DEFAULTS = "Travel > Defaults for every stop";
 	private static final String PROTECTION = "Farm > Protection";
 	private static final String CURES = "Farm > Compost and cures";
 	/** Compost lines: the setting is the compost type, not anything about a bucket. */
 	private static final String COMPOST_TYPE = "Farm > Compost and cures (compost type)";
-	private static final String TRAVEL = "Travel > Ways to travel";
-	private static final String AT_THE_PATCHES = "Farm > At the patches";
+	private static final String TRAVEL = "Travel > Locations";
 
 	private SupplyCalculator()
 	{
@@ -90,33 +79,6 @@ public final class SupplyCalculator
 		RunSelection selection, Route route, Function<Patch, PatchPrediction> predictions,
 		IntFunction<String> itemName, IntToLongFunction price)
 	{
-		return calculate(config, access, holdings, selection, route, predictions, itemName, price, id -> null);
-	}
-
-	/**
-	 * As above, with each item's equipment slot, so the travel atlas's teleport jewellery the plugin doesn't track (a
-	 * ring of dueling...) can be worn too.
-	 *
-	 * @param wearSlot the slot an item ID is worn in, or null if none the plan uses
-	 */
-	public static SupplyPlan calculate(RunConfig config, AccessSnapshot access, Holdings holdings,
-		RunSelection selection, Route route, Function<Patch, PatchPrediction> predictions,
-		IntFunction<String> itemName, IntToLongFunction price, IntFunction<TravelItem.WearSlot> wearSlot)
-	{
-		return calculate(config, access, holdings, selection, route, predictions, itemName, price, wearSlot, bin -> null);
-	}
-
-	/**
-	 * As above, with what's expected in each compost bin when the run gets there (patch actions P3), for the volcanic ash
-	 * and empty buckets that emptying them takes.
-	 *
-	 * @param bins a bin's expected state, or null if it's never been seen
-	 */
-	public static SupplyPlan calculate(RunConfig config, AccessSnapshot access, Holdings holdings,
-		RunSelection selection, Route route, Function<Patch, PatchPrediction> predictions,
-		IntFunction<String> itemName, IntToLongFunction price, IntFunction<TravelItem.WearSlot> wearSlot,
-		Function<CompostBin, BinState> bins)
-	{
 		final List<SupplyLine> lines = new ArrayList<>();
 		final List<String> notDue = new ArrayList<>(selection.getNotDue());
 		final List<String> travelPlan = new ArrayList<>();
@@ -124,15 +86,9 @@ public final class SupplyCalculator
 		final Map<PatchType, Integer> patchCounts = new EnumMap<>(PatchType.class);
 
 		final List<Patch> patches = selection.getPatches();
-		// The Farming Guild's contract patches (docs/plans/farming-contracts.md): a waiting one only anchors the guild stop
-		// for Guildmaster Jane, so it isn't a patch done, and needs nothing
-		final ContractPlanner.Plan contract = selection.getContract();
 		for (Patch patch : patches)
 		{
-			if (contract.role(patch) != ContractPlanner.Role.LEAVE)
-			{
-				patchCounts.merge(patch.getType(), 1, Integer::sum);
-			}
+			patchCounts.merge(patch.getType(), 1, Integer::sum);
 		}
 		if (patches.isEmpty())
 		{
@@ -158,134 +114,58 @@ public final class SupplyCalculator
 			final List<Patch> ofType = new ArrayList<>();
 			for (Patch patch : patches)
 			{
-				// Flowers kept for protecting allotments get the flower that suits them, below; a crop picked and left
-				// growing isn't replanted
-				if (patch.getType() == type && contract.role(patch) == null
-					&& !FlowerProtection.isProtecting(patch, config, access) && !keptGrowing(patch, config, predictions))
+				// Flowers kept for protecting allotments get the flower that suits them, below
+				if (patch.getType() == type && !FlowerProtection.isProtecting(patch, config, access))
 				{
 					ofType.add(patch);
 				}
 			}
 			if (!ofType.isEmpty())
 			{
-				plantings.putAll(CropAllocator.allocate(inVisitOrder(ofType, route.getStops()),
-					config.cropChoices(type, farming), crop -> holdings.count(crop.getPlantItemId()),
+				plantings.putAll(CropAllocator.allocate(ofType, config.cropChoices(type, farming),
+					crop -> holdings.count(crop.getPlantItemId()),
 					patch -> isSafe(patch, config, access, faladorElite),
 					type == PatchType.HERB ? reservedHerbs : Collections.emptyList()));
 			}
 		}
 		plantings.putAll(protectingFlowers(patches, plantings, config, access, farming, holdings, predictions));
-		// A contract patch gets the contract's crop where it's missing, else the wiki's pre-plant
-		if (contract.isOn())
-		{
-			final List<Patch> guild = new ArrayList<>(contract.getRoles().keySet());
-			for (Patch patch : patches)
-			{
-				final ContractPlanner.Role role = contract.role(patch);
-				final Crop crop = role == null || role == ContractPlanner.Role.LEAVE ? null : ContractPlanner.crop(patch,
-					contract.getContract(), farming, guild, predictions, c -> holdings.count(c.getPlantItemId()),
-					t -> config.cropFor(t, farming));
-				if (crop != null)
-				{
-					plantings.put(patch, crop);
-				}
-			}
-		}
 
-		// How each patch is looked after (elzerma, 2026-10-18): its type's choices first; when the gardener's payment or
-		// that compost can't be had, down Pay -> ultracompost -> supercompost -> compost to the best the player has. Only
-		// once the bank's contents are known, so nothing is given up on before it's been seen.
-		final Map<Integer, Integer> paymentsLeft = new HashMap<>();
-		final Map<Compost, Integer> compostLeft = compostAvailable(holdings);
-		final boolean bucketUnknown = holdings.count(ItemID.BOTTOMLESS_COMPOST_BUCKET_FILLED) > 0
-			&& holdings.getBucketCompost() == null;
-		final Map<Patch, PatchCare> care = new LinkedHashMap<>();
 		for (Patch patch : patches)
 		{
 			final PatchType type = patch.getType();
 			final PatchPrediction prediction = predictions.apply(patch);
 			final PatchState state = prediction != null ? prediction.getState() : PatchState.UNKNOWN;
 			anyWeeds |= state == PatchState.WEEDS;
-			// Picked and left growing (elzerma, 2026-10-24): nothing to clear, plant, pay or compost; nor a contract patch
-			// only anchoring the guild stop. The contract decides for its patches, not keeping them growing
-			final ContractPlanner.Role role = contract.role(patch);
-			if (role == ContractPlanner.Role.LEAVE || role == null && keptGrowing(patch, config, predictions))
-			{
-				continue;
-			}
 
 			if (type.isProtectable())
 			{
-				// Only trees are cleared by axe or coins; a grown allotment or hops patch is just picked, and a bush or
-				// cactus dug up with the spade
-				if (clearedByAxeOrCoins(type) && needsClearing(state))
+				// Only trees are cleared; a grown allotment or hops patch is just picked
+				if (type.isHealthChecked() && needsClearing(state))
 				{
-					if (config.paysToClear(type))
+					if (config.getPayToClear().contains(type))
 					{
-						coins += Crop.clearCoins(type);
+						coins += Crop.CLEAR_PATCH_COINS;
 					}
 					else if (state != PatchState.STUMP)
 					{
 						needAxe = true;
 					}
 				}
-			}
-			// The crystal tree is chopped down with an axe, and the celastrus' bark is cut with one, whoever clears it
-			// (sprint 1c)
-			if ((type == PatchType.CRYSTAL_TREE || type == PatchType.CELASTRUS) && state != PatchState.STUMP
-				&& needsClearing(state))
-			{
-				needAxe = true;
-			}
 
-			final Crop crop = plantings.get(patch);
-			final boolean pays = type.isProtectable() && crop != null && crop.hasPayment()
-				&& FlowerProtection.effective(patch, config, access, plantings, predictions) == Protection.PAY_GARDENER;
-			final boolean freeProtection = pays && patch == Patch.FALADOR_TREE && faladorElite;
-			boolean paid = false;
-			boolean lostPayment = false;
-			if (pays && !freeProtection)
-			{
-				final int id = crop.getPaymentItemId();
-				final int left = paymentsLeft.computeIfAbsent(id, holdings::count);
-				// With no compost to fall back on either, the supply list asks for the payment, as chosen
-				if (!holdings.isBankKnown() || left >= crop.getPaymentQuantity()
-					|| !bucketUnknown && compostLeft.values().stream().noneMatch(n -> n > 0))
+				final Crop crop = plantings.get(patch);
+				final boolean freeProtection = patch == Patch.FALADOR_TREE && faladorElite;
+				if (FlowerProtection.effective(patch, config, access, plantings, predictions) == Protection.PAY_GARDENER
+					&& !freeProtection && crop.hasPayment())
 				{
-					paymentsLeft.put(id, left - crop.getPaymentQuantity());
-					payments.merge(id, crop.getPaymentQuantity(), Integer::sum);
-					// A spirit tree also takes a monkey bar and a ground tooth
-					crop.getExtraPayments().forEach((extra, qty) -> payments.merge(extra, qty, Integer::sum));
-					paid = true;
-				}
-				else
-				{
-					lostPayment = true;
+					payments.merge(crop.getPaymentItemId(), crop.getPaymentQuantity(), Integer::sum);
 				}
 			}
 
-			// Protected patches skip compost unless it raises the harvest; one whose payment can't be had gets the best
-			// compost the player has instead, without a warning: the guide asks for it at the patch (elzerma: a warning
-			// was unnecessary)
-			Compost c = config.getCompost().getOrDefault(type, Compost.NONE);
-			if ((paid || freeProtection) && !type.isCompostRaisesYield())
-			{
-				c = Compost.NONE;
-			}
-			else if (lostPayment)
-			{
-				c = fallBack(compostLeft, Compost.ULTRACOMPOST, bucketUnknown);
-			}
-			else if (c != Compost.NONE && holdings.isBankKnown())
-			{
-				c = fallBack(compostLeft, c, bucketUnknown);
-			}
-			if (c != Compost.NONE)
+			final Compost c = config.getCompost().get(type);
+			if (c != null && c != Compost.NONE)
 			{
 				compost.merge(c, 1, Integer::sum);
-				compostLeft.computeIfPresent(c, (k, n) -> Math.max(0, n - 1));
 			}
-			care.put(patch, new PatchCare(paid, c));
 		}
 
 		final Set<Crop> protectors = EnumSet.noneOf(Crop.class);
@@ -325,9 +205,6 @@ public final class SupplyCalculator
 		boolean fairyRing = false;
 		// Hot air balloon flights: one normal log each
 		int balloonFlights = 0;
-		// What the travel atlas's ways need that the plugin doesn't plan itself, by the first of their item ids
-		final Map<Integer, AtlasLeg.ItemNeed> wayItems = new LinkedHashMap<>();
-		final Map<Integer, Integer> wayCounts = new LinkedHashMap<>();
 		// What each leg casts and whether it needs the fairy ring staff, for swapping staves (issue #7)
 		final List<StaffPlanner.Leg> legs = new ArrayList<>();
 		for (RouteStop stop : route.getStops())
@@ -341,9 +218,18 @@ public final class SupplyCalculator
 				continue;
 			}
 			final Map<Rune, Integer> runesBefore = new EnumMap<>(runeNeed);
+			// A teleport the player picked that can't be used right now: say what's used instead
+			final TravelMethod picked = config.getTravel().get(location);
+			final Departure pickedHow = config.getTravelHow().get(location);
+			if (picked != null && departure != Departure.WALK
+				&& (method != picked || (pickedHow != null && departure != pickedHow)))
+			{
+				warnings.add("Your choice for " + location.getDisplayName() + " can't be used right now, so this run "
+					+ "uses " + stop.describeTravel());
+			}
+
 			String extra = "";
-			final AtlasLeg atlas = stop.getAtlas();
-			if (departure.isViaHouse() || atlas != null && atlas.isViaHouse())
+			if (departure.isViaHouse())
 			{
 				// Teleport to House by cape if the player has one, otherwise tablet or runes
 				if (holdings.countAny(TravelItem.CONSTRUCTION_CAPE.getItemIds()) > 0)
@@ -401,36 +287,6 @@ public final class SupplyCalculator
 				}
 				fairyRing = true;
 			}
-			if (atlas != null)
-			{
-				// A way from the travel atlas: its spell or teleport item, and whatever else the way needs
-				if (atlas.getSpell() != null)
-				{
-					extra = addSpell(atlas.getSpell(), location, config, access, holdings, tablets, runeNeed, warnings);
-				}
-				if (atlas.getItem() != null)
-				{
-					travelItems.merge(atlas.getItem(), 1, Integer::sum);
-					if (ChargeBudget.chargesUnknown(atlas.getItem(), holdings))
-					{
-						warnings.add("Check your " + atlas.getItem().getDisplayName().toLowerCase()
-							+ " so its charges are known");
-					}
-				}
-				for (AtlasLeg.ItemNeed need : atlas.getItems())
-				{
-					if (need.getIds().length == 1 && need.getIds()[0] == ItemID.COINS)
-					{
-						coins += need.getQuantity();
-						continue;
-					}
-					final int key = need.getIds()[0];
-					wayItems.putIfAbsent(key, need);
-					// Used up each time (a tablet), or one carried for every leg that needs it
-					wayCounts.merge(key, need.getQuantity(), need.isUsedUp() ? Integer::sum : Math::max);
-				}
-				balloonFlights += atlas.getBalloons();
-			}
 			final boolean legFairy = usesFairyRing(stop);
 			// Into the house by a spirit tree, then its fairy ring, needs the staff too
 			fairyRing |= legFairy;
@@ -444,7 +300,8 @@ public final class SupplyCalculator
 				}
 			});
 			legs.add(new StaffPlanner.Leg(location, legRunes, new EnumMap<>(Rune.class), legFairy));
-			travelPlan.add(location.getDisplayName() + ": " + stop.describeTravel() + extra);
+			final boolean auto = method != null && config.getTravel().get(location) != method;
+			travelPlan.add(location.getDisplayName() + ": " + stop.describeTravel() + extra + (auto ? " (auto)" : ""));
 		}
 		tablets.forEach((id, n) -> lines.add(line(SupplyLine.Group.TRAVEL, itemName.apply(id), n, holdings, carried,
 			null, 1, id).usedUp()));
@@ -454,9 +311,8 @@ public final class SupplyCalculator
 
 		// Spells used on patches
 		final int herbs = patchCounts.getOrDefault(PatchType.HERB, 0);
-		// Magic secateurs also add to allotment, hops, bush and celastrus yields (wiki: Magic secateurs, elzerma 2026-10-26)
-		final int boosted = herbs + patchCounts.getOrDefault(PatchType.ALLOTMENT, 0) + patchCounts.getOrDefault(PatchType.HOPS, 0)
-			+ patchCounts.getOrDefault(PatchType.BUSH, 0) + patchCounts.getOrDefault(PatchType.CELASTRUS, 0);
+		// Magic secateurs also add to allotment and hops yields (wiki: Magic secateurs)
+		final int boosted = herbs + patchCounts.getOrDefault(PatchType.ALLOTMENT, 0) + patchCounts.getOrDefault(PatchType.HOPS, 0);
 		final boolean seeds = plantings.values().stream().anyMatch(crop -> crop.isSeed() && crop != Crop.SCARECROW);
 		if (config.isUseCurePlant() && herbs > 0)
 		{
@@ -495,7 +351,6 @@ public final class SupplyCalculator
 			extras.add(new Wearable(Wearable.MAGIC_SECATEURS, TravelItem.WearSlot.WEAPON, 1, 1,
 				wornAny(holdings, SupplyItems.MAGIC_SECATEURS)));
 		}
-		extras.addAll(wayWearables(wayItems, wayCounts, holdings, wearSlot));
 		final Map<TravelItem.WearSlot, Object> wear = toWear(travelItems.keySet(), extras, config.getOutfit(), holdings);
 		// More than one staff, swapped on the way, when that frees an inventory slot (issue #7)
 		final Map<TravelItem.WearSlot, Object> noStaff = new EnumMap<>(wear);
@@ -525,18 +380,6 @@ public final class SupplyCalculator
 			final SupplyLine line = line(SupplyLine.Group.TRAVEL, item.getDisplayName(), 1, holdings, carried,
 				worn ? used + ". Wear it: no inventory slot" : used, worn ? 0 : 1, item.getItemIds());
 			lines.add(worn ? line.worn() : line);
-		});
-		wayItems.forEach((key, need) ->
-		{
-			final boolean worn = wear.containsValue(need);
-			// Named without its charges: any of its charged forms counts ("Digsite pendant", not "Digsite pendant (1)", which
-			// read as only a one-charge pendant would do, elzerma 2026-10-26)
-			final String name = itemName.apply(key).replaceFirst(" ?\\(\\d+\\)$", "");
-			final SupplyLine line = line(SupplyLine.Group.TRAVEL, name, wayCounts.get(key), holdings, carried,
-				(need.isTeleport() ? "The teleport on the way" : "Needed on the way")
-					+ (worn ? ". Wear it: no inventory slot" : ""), worn ? 0 : 1, need.getIds());
-			final SupplyLine used = need.isUsedUp() ? line.usedUp() : line;
-			lines.add(worn ? used.worn() : used);
 		});
 		if (balloonFlights > 0)
 		{
@@ -641,37 +484,6 @@ public final class SupplyCalculator
 				wearSecateurs ? 0 : 1, SupplyItems.MAGIC_SECATEURS), RUN_OPTIONS);
 			lines.add(wearSecateurs ? secateurs.worn() : secateurs);
 		}
-		// Picking belladonna bare-handed poisons (wiki: Belladonna); any gloves do (UNVERIFIED), so gloves already worn
-		// count, whatever they are
-		if (patches.stream().anyMatch(patch -> patch.getType() == PatchType.BELLADONNA))
-		{
-			// Whatever gloves they hold count, worn first, then carried, then banked, e.g. Graceful gloves to put on
-			// (elzerma, 2026-10-25: "shouldn't it turn green if the graceful gloves are good?"); else leather gloves
-			final Set<Integer> held = new LinkedHashSet<>();
-			for (Holdings.Source source : new Holdings.Source[]{Holdings.Source.WORN, Holdings.Source.INVENTORY,
-				Holdings.Source.BANK})
-			{
-				for (int id : holdings.in(source).keySet())
-				{
-					if (wearSlot.apply(id) == TravelItem.WearSlot.HANDS)
-					{
-						held.add(id);
-					}
-				}
-			}
-			held.add(ItemID.LEATHER_GLOVES);
-			lines.add(line(SupplyLine.Group.TOOLS, "Gloves", 1, holdings, carried,
-				"Wear gloves (any) to pick the belladonna", 0, held.stream().mapToInt(Integer::intValue).toArray()).worn());
-		}
-		// Underwater by Fossil Island, worn (elzerma, 2026-10-24: needed for the seaweed)
-		if (patches.stream().anyMatch(patch -> patch.getType() == PatchType.SEAWEED))
-		{
-			lines.add(line(SupplyLine.Group.TOOLS, "Fishbowl helmet", 1, holdings, carried,
-				"Wear it to farm the seaweed underwater", 0, ItemID.HUNDRED_PIRATE_DIVING_HELMET).worn());
-			lines.add(line(SupplyLine.Group.TOOLS, "Diving apparatus", 1, holdings, carried,
-				"Wear it with the fishbowl helmet to farm the seaweed underwater", 0,
-				ItemID.HUNDRED_PIRATE_DIVING_BACKPACK).worn());
-		}
 		if (config.getOutfit() != Outfit.NONE)
 		{
 			lines.add(outfitLine(config.getOutfit(), holdings, carried).worn());
@@ -684,7 +496,21 @@ public final class SupplyCalculator
 			lines.add(changeIn(line(SupplyLine.Group.OPTIONAL, "Plant cure", config.getPlantCureDoses(), holdings, carried,
 				"Backup for diseased patches", config.getPlantCureDoses(), ItemID.PLANT_CURE).usedUp(), CURES));
 		}
-		lines.addAll(binSupplies(config, route, bins, holdings, carried));
+		if (config.getStaminaDoses() > 0)
+		{
+			int doses = 0;
+			int carriedDoses = 0;
+			for (Map.Entry<Integer, Integer> e : SupplyItems.STAMINA_DOSES.entrySet())
+			{
+				doses += holdings.count(e.getKey()) * e.getValue();
+				carriedDoses += carried.count(e.getKey()) * e.getValue();
+			}
+			final int[] staminaIds = SupplyItems.STAMINA_DOSES.keySet().stream().mapToInt(Integer::intValue).toArray();
+			lines.add(new SupplyLine(SupplyLine.Group.OPTIONAL, "Stamina doses", config.getStaminaDoses(), doses,
+				carriedDoses, holdings.where(staminaIds), null,
+				(config.getStaminaDoses() + STAMINA_DOSES_PER_POTION - 1) / STAMINA_DOSES_PER_POTION, false, TRAVEL_DEFAULTS,
+				staminaIds, true));
+		}
 
 		int slots = 0;
 		for (SupplyLine line : lines)
@@ -703,53 +529,7 @@ public final class SupplyCalculator
 
 		lines.sort((a, b) -> a.getGroup().compareTo(b.getGroup()));
 		return new SupplyPlan(Collections.unmodifiableList(lines), patchCounts, notDue, travelPlan, warnings, coins,
-			runes.summary, slots, Collections.unmodifiableMap(plantings), staffSwaps(swaps, holdings, itemName),
-			Collections.unmodifiableMap(care));
-	}
-
-	/** Buckets of each compost the player has anywhere, and the bottomless bucket's uses of the compost it holds. */
-	static Map<Compost, Integer> compostAvailable(Holdings holdings)
-	{
-		final Map<Compost, Integer> left = new EnumMap<>(Compost.class);
-		for (Compost c : Compost.values())
-		{
-			if (c != Compost.NONE)
-			{
-				left.put(c, holdings.count(c.getItemId()));
-			}
-		}
-		final Compost bucket = holdings.getBucketCompost();
-		if (bucket != null && holdings.count(ItemID.BOTTOMLESS_COMPOST_BUCKET_FILLED) > 0)
-		{
-			// Uses not known yet (not checked): enough for any run
-			left.merge(bucket, holdings.getBucketUses() < 0 ? Integer.MAX_VALUE / 2 : holdings.getBucketUses(),
-				Integer::sum);
-		}
-		return left;
-	}
-
-	/**
-	 * The best compost from {@code from} down (ultracompost, supercompost, compost) that the player still has some of;
-	 * {@code from} itself if they have none (so the supply list asks for it), or if a bottomless bucket's compost isn't
-	 * known yet.
-	 */
-	static Compost fallBack(Map<Compost, Integer> left, Compost from, boolean bucketUnknown)
-	{
-		if (bucketUnknown)
-		{
-			return from;
-		}
-		final Compost[] tiers = {Compost.ULTRACOMPOST, Compost.SUPERCOMPOST, Compost.COMPOST};
-		boolean reached = false;
-		for (Compost c : tiers)
-		{
-			reached |= c == from;
-			if (reached && left.getOrDefault(c, 0) > 0)
-			{
-				return c;
-			}
-		}
-		return from;
+			runes.summary, slots, Collections.unmodifiableMap(plantings), staffSwaps(swaps, holdings, itemName));
 	}
 
 	/** Setting off for this stop needs the fairy ring staff wielded (the ring itself, not just a way to it). */
@@ -758,8 +538,7 @@ public final class SupplyCalculator
 		final Departure departure = stop.getDeparture();
 		return departure == Departure.POH_FAIRY_RING || departure == Departure.TREE_HOUSE_FAIRY_RING
 			|| departure.getFairyRingAccess() != null
-			|| departure == Departure.DIRECT && stop.getMethod() != null && stop.getMethod().getKind() == TravelKind.FAIRY_RING
-			|| stop.getAtlas() != null && stop.getAtlas().isFairyRing();
+			|| departure == Departure.DIRECT && stop.getMethod() != null && stop.getMethod().getKind() == TravelKind.FAIRY_RING;
 	}
 
 	/**
@@ -890,10 +669,7 @@ public final class SupplyCalculator
 		 */
 		static final int SLOT = 12;
 
-		/**
-		 * A {@link TravelItem}, a rune item ID from {@link SupplyItems#INFINITE_RUNE_ITEMS}, the travel atlas's
-		 * {@link AtlasLeg.ItemNeed} for a teleport item, or a marker above.
-		 */
+		/** A {@link TravelItem}, a rune item ID from {@link SupplyItems#INFINITE_RUNE_ITEMS}, or a marker above. */
 		final Object item;
 		final TravelItem.WearSlot slot;
 		/** What wearing it saves, in twelfths of a slot ({@link #SLOT}), or {@link #NEEDED}. Higher wins. */
@@ -936,49 +712,6 @@ public final class SupplyCalculator
 			}
 			return worn && !other.worn;
 		}
-	}
-
-	/**
-	 * The travel atlas's teleport items the plugin doesn't track, as things to wear (a ring of dueling...): one carried
-	 * for all its legs, going in a slot nothing else is worn in (elzerma, 2026-10-19: the ring slot was empty, yet the
-	 * ring of dueling wasn't asked to be worn). Not the weapon slot, which is for staves and magic secateurs.
-	 *
-	 * @param wearSlot the slot an item ID is worn in, or null
-	 */
-	static List<Wearable> wayWearables(Map<Integer, AtlasLeg.ItemNeed> wayItems, Map<Integer, Integer> wayCounts,
-		Holdings holdings, IntFunction<TravelItem.WearSlot> wearSlot)
-	{
-		final List<Wearable> wearables = new ArrayList<>();
-		wayItems.forEach((key, need) ->
-		{
-			final TravelItem.WearSlot slot = need.isTeleport() && wayCounts.getOrDefault(key, 0) == 1
-				? wearSlot.apply(key) : null;
-			if (slot == null || slot == TravelItem.WearSlot.WEAPON)
-			{
-				return;
-			}
-			for (int worn : holdings.in(Holdings.Source.WORN).keySet())
-			{
-				if (!contains(need.getIds(), worn) && wearSlot.apply(worn) == slot)
-				{
-					return;
-				}
-			}
-			wearables.add(new Wearable(need, slot, Wearable.SLOT, 0, wornAny(holdings, need.getIds())));
-		});
-		return wearables;
-	}
-
-	private static boolean contains(int[] ids, int id)
-	{
-		for (int i : ids)
-		{
-			if (i == id)
-			{
-				return true;
-			}
-		}
-		return false;
 	}
 
 	/** The teleport items to wear rather than carry, with nothing else competing for their slots. */
@@ -1217,23 +950,6 @@ public final class SupplyCalculator
 		return String.join(", ", parts);
 	}
 
-	/**
-	 * The patches in the order the route visits them (any at a stop it doesn't visit last), so when seeds run short it's
-	 * the run's last patches that go without, not an early one while the seeds for later stops are carried past it
-	 * (elzerma, 2026-10-30: told to skip replanting the Civitas illa Fortis herb patch while carrying three irit seeds).
-	 */
-	static List<Patch> inVisitOrder(List<Patch> patches, List<RouteStop> stops)
-	{
-		final Map<Location, Integer> order = new EnumMap<>(Location.class);
-		for (RouteStop stop : stops)
-		{
-			order.putIfAbsent(stop.getLocation(), order.size());
-		}
-		final List<Patch> sorted = new ArrayList<>(patches);
-		sorted.sort(java.util.Comparator.comparingInt(patch -> order.getOrDefault(patch.getLocation(), Integer.MAX_VALUE)));
-		return sorted;
-	}
-
 	/** The player's herbs for disease-free patches that they can plant, most valuable seed first. */
 	static List<Crop> diseaseFreeHerbs(RunConfig config, int farming, IntToLongFunction price)
 	{
@@ -1281,61 +997,27 @@ public final class SupplyCalculator
 	}
 
 	/**
-	 * A grown crop its type picks and leaves growing (RunConfig.keepsGrowing): still alive, so it isn't cleared or
-	 * replanted, and needs no seed, payment or compost this run. A dead one is replanted as usual.
-	 */
-	static boolean keptGrowing(Patch patch, RunConfig config, Function<Patch, PatchPrediction> predictions)
-	{
-		if (!config.keepsGrowing(patch.getType()))
-		{
-			return false;
-		}
-		final PatchPrediction live = predictions.apply(patch);
-		return live != null && live.getCrop() != null && (live.getState() == PatchState.CHECK_HEALTH
-			|| live.getState() == PatchState.HARVESTABLE || live.getState() == PatchState.GROWING
-			|| live.getState() == PatchState.DISEASED);
-	}
-
-	/**
-	 * Tablet first: a spell is taken from its tablet when the player has one (unless they cast from runes, Travel >
-	 * Ways to travel > Tablets and scrolls), and always when it can't be cast or spells are turned off; never when
-	 * tablets are turned off. Teleport to House goes with House, which takes the spell or its tablet alike.
-	 *
-	 * @param location the stop it's cast for; the same rule applies at every stop
-	 */
-	public static boolean usesTablet(Spell spell, Location location, RunConfig config, AccessSnapshot access,
-		Holdings holdings)
-	{
-		if (!spell.hasTablet())
-		{
-			return false;
-		}
-		if (spell != Spell.TELEPORT_TO_HOUSE)
-		{
-			if (!config.isOn(TravelFamily.TABLETS))
-			{
-				return false;
-			}
-			if (!config.isOn(TravelFamily.SPELLS))
-			{
-				return true;
-			}
-		}
-		return !access.canCast(spell, config.isSwitchSpellbooks())
-			|| (!config.isUseRunesNotTabs() && holdings.count(spell.getTabletItemId()) > 0);
-	}
-
-	/**
 	 * Adds a spell's tablet (preferred, if owned or the spell can't be cast) or runes.
 	 *
 	 * @return how it will be done, e.g. " (tablet)"
 	 */
+	/**
+	 * Tablet first: a spell is taken from its tablet when the player has one (unless this stop is set to use
+	 * runes), and always when it can't be cast.
+	 */
+	public static boolean usesTablet(Spell spell, Location location, RunConfig config, AccessSnapshot access,
+		Holdings holdings)
+	{
+		return spell.hasTablet() && (!access.canCast(spell)
+			|| (!config.useRunesAt(location) && holdings.count(spell.getTabletItemId()) > 0));
+	}
+
 	private static String addSpell(Spell spell, Location location, RunConfig config, AccessSnapshot access,
 		Holdings holdings, Map<Integer, Integer> tablets, Map<Rune, Integer> runeNeed, List<String> warnings)
 	{
 		// A spell the player can't cast (wrong spellbook with no altar, Magic level, quest) needs its tablet, even
 		// when runes are preferred (GitHub #2)
-		final boolean castable = access.canCast(spell, config.isSwitchSpellbooks());
+		final boolean castable = access.canCast(spell);
 		if (usesTablet(spell, location, config, access, holdings))
 		{
 			tablets.merge(spell.getTabletItemId(), 1, Integer::sum);
@@ -1363,27 +1045,6 @@ public final class SupplyCalculator
 			+ "; switch at your house altar first, and back again after");
 		return " (runes, " + book + "; switch at your house altar)";
 	}
-	/**
-	 * Cleared by chopping or paying the gardener: trees, fruit trees, hardwoods and calquats, the celastrus' bare tree
-	 * (sprint 1c) and the redwood, which only Alexandra clears. Bushes, cacti and spirit trees are dug up with the spade
-	 * every run brings; the crystal tree is gone once chopped.
-	 */
-	static boolean clearedByAxeOrCoins(PatchType type)
-	{
-		switch (type)
-		{
-			case TREE:
-			case FRUIT_TREE:
-			case HARDWOOD:
-			case CALQUAT:
-			case CELASTRUS:
-			case REDWOOD:
-				return true;
-			default:
-				return false;
-		}
-	}
-
 	/** A grown tree or its stump must be cleared before replanting; unknown patches are assumed grown. */
 	static boolean needsClearing(PatchState state)
 	{
@@ -1465,7 +1126,7 @@ public final class SupplyCalculator
 			}
 			result.lines.add(new SupplyLine(SupplyLine.Group.RUNES, name, n, all.have.get(rune), onYou.have.get(rune),
 				holdings.where(rune.getItemId()), note, slots, false,
-				TRAVEL + " (cast from runes, not tablets)", new int[]{rune.getItemId()}, true));
+				TRAVEL + " (teleport, or runes instead of a tablet)", new int[]{rune.getItemId()}, true));
 		});
 		all.comboUsed.forEach((id, n) -> free.add(n + " " + itemName.apply(id).toLowerCase()));
 		result.summary = String.join(", ", bring) + (free.isEmpty() ? "" : " (" + String.join("; ", free) + ")");
@@ -1539,56 +1200,6 @@ public final class SupplyCalculator
 			total += shortfall.getOrDefault(rune, 0);
 		}
 		return total;
-	}
-
-	/**
-	 * Making compost (patch actions P3): volcanic ash for each bin on the route expected ready with supercompost, with Make
-	 * ultracompost, and the empty buckets to take the compost out with, unless there's a bottomless bucket; those the tool
-	 * leprechaun holds count, as his compost does.
-	 */
-	static List<SupplyLine> binSupplies(RunConfig config, Route route, Function<CompostBin, BinState> bins,
-		Holdings holdings, Holdings carried)
-	{
-		final List<SupplyLine> lines = new ArrayList<>();
-		if (!config.isMakeCompost())
-		{
-			return lines;
-		}
-		int ash = 0;
-		int buckets = 0;
-		for (RouteStop stop : route.getStops())
-		{
-			final CompostBin bin = CompostBin.at(stop.getLocation());
-			final BinState state = bin != null ? bins.apply(bin) : null;
-			if (state == null || !state.hasCompost())
-			{
-				continue;
-			}
-			if (config.isMakeUltracompost() && state.takesAsh(bin.ashForUltracompost()))
-			{
-				ash += bin.ashForUltracompost();
-			}
-			// Each bin's compost is stored with the leprechaun, so its buckets don't come back for the next
-			buckets += state.getStage() == BinState.Stage.READY ? state.getCount() : bin.capacity();
-		}
-		if (ash > 0)
-		{
-			// Brought, not optional, once ultracompost is asked for: the guide adds it to the bin before any compost is taken
-			// out, which uses less than 2 a bucket after (elzerma, 2026-10-30: "guide to bring volcanic ash and add it to the
-			// bin before removing it into buckets")
-			lines.add(changeIn(line(SupplyLine.Group.TOOLS, "Volcanic ash", ash, holdings, carried,
-				"For ultracompost: 25 a compost bin (50 for the Farming Guild's), added before any compost is taken out", 1,
-				ItemID.FOSSIL_VOLCANIC_ASH).usedUp(), AT_THE_PATCHES));
-		}
-		final boolean bottomless = holdings.countAny(new int[]{ItemID.BOTTOMLESS_COMPOST_BUCKET,
-			ItemID.BOTTOMLESS_COMPOST_BUCKET_FILLED}) > 0;
-		if (buckets > 0 && !bottomless)
-		{
-			final int stored = holdings.in(Holdings.Source.LEPRECHAUN).getOrDefault(ItemID.BUCKET_EMPTY, 0);
-			lines.add(line(SupplyLine.Group.OPTIONAL, "Empty bucket", buckets, holdings, carried,
-				"To take the compost out of the compost bins", Math.max(0, buckets - stored), ItemID.BUCKET_EMPTY).usedUp());
-		}
-		return lines;
 	}
 
 	private static void addRunes(Map<Rune, Integer> need, Spell spell)
