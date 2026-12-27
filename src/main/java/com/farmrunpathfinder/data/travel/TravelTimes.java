@@ -56,7 +56,7 @@ public final class TravelTimes
 		tiles(TravelMethod.FARMING_CAPE, 8);
 		tiles(TravelMethod.SKILLS_NECKLACE_FARMING_GUILD, 8);
 		tiles(TravelMethod.MAX_CAPE_FARMING_GUILD, 8);
-		tiles(TravelMethod.SPIRIT_TREE_FARMING_GUILD, 7);
+		tiles(TravelMethod.SPIRIT_TREE_FARMING_GUILD, 3);
 		tiles(TravelMethod.FAIRY_RING_CIR, 82);
 		tiles(TravelMethod.BATTLEFRONT_TELEPORT, 121);
 		tiles(TravelMethod.RADAS_BLESSING_MOUNT_KARUULM, 100); // estimate: the stairs down Mount Karuulm aren't on the map
@@ -158,6 +158,25 @@ public final class TravelTimes
 		tiles(TravelMethod.TAI_BWO_WANNAI_TELEPORT, 35);
 		tiles(TravelMethod.FAIRY_RING_CKR, 107);
 		tiles(TravelMethod.GLORY_TAI_BWO_WANNAI, 228);
+		// Great Conch: CJQ to the calquat, estimate (the 50 Agility rocks aren't on Shortest Path's map)
+		tiles(TravelMethod.FAIRY_RING_CJQ, 55);
+		// Belladonna, mushroom and cactus, measured the same way (2026-12-27) to PatchPoints
+		tiles(TravelMethod.DRAYNOR_MANOR_TELEPORT_PATCH, 45);
+		tiles(TravelMethod.EXPLORERS_RING_DRAYNOR_MANOR, 112);
+		tiles(TravelMethod.GLORY_DRAYNOR_MANOR, 113);
+		tiles(TravelMethod.FALADOR_TELEPORT_DRAYNOR_MANOR, 209);
+		tiles(TravelMethod.SPIRIT_TREE_PORT_SARIM_MANOR, 113);
+		tiles(TravelMethod.FAIRY_RING_AIS_AUBURNVALE, 43);
+		tiles(TravelMethod.QUETZAL_AUBURNVALE_BELLADONNA, 37);
+		tiles(TravelMethod.PENDANT_OF_ATES_NEMUS_AUBURNVALE, 123);
+		tiles(TravelMethod.FAIRY_RING_CKS, 2);
+		tiles(TravelMethod.DIARY_CAPE_CANIFIS, 10);
+		tiles(TravelMethod.SALVE_GRAVEYARD_TELEPORT, 18);
+		tiles(TravelMethod.KHARYRLL_TELEPORT_CANIFIS, 46);
+		tiles(TravelMethod.FENKENSTRAINS_CASTLE_TELEPORT_CANIFIS, 104);
+		tiles(TravelMethod.SLAYER_RING_SLAYER_TOWER, 68);
+		tiles(TravelMethod.RING_OF_DUELING_EMIRS_ARENA, 32);
+		tiles(TravelMethod.GLORY_AL_KHARID, 44);
 	}
 
 	// Everything else the route needs to know about distances, in one place (docs/REBUILD.md, Sprint 1)
@@ -220,12 +239,14 @@ public final class TravelTimes
 		walk(Location.FALADOR_PARK, Location.TAVERLEY, 112);
 		walk(Location.LUMBRIDGE, Location.LUMBRIDGE_HOPS, 108);
 		walk(Location.BRIMHAVEN, Location.TAI_BWO_WANNAI, 107);
+		walk(Location.DRAYNOR_MANOR, Location.FALADOR_FARM, 44);
+		walk(Location.AUBURNVALE, Location.NEMUS_RETREAT, 134);
 
 		// From the stop's nearest patch to the tree, measured (Shortest Path's map and tree tiles)
 		SPIRIT_TREE_WALK.put(Location.GNOME_STRONGHOLD, 11);
 		// The village tree is inside the maze: back in past Elkoy (estimate; the maze walk isn't the way in)
 		SPIRIT_TREE_WALK.put(Location.TREE_GNOME_VILLAGE, 60);
-		SPIRIT_TREE_WALK.put(Location.FARMING_GUILD, 6);
+		SPIRIT_TREE_WALK.put(Location.FARMING_GUILD, 2);
 		SPIRIT_TREE_WALK.put(Location.BRIMHAVEN, 32);
 		SPIRIT_TREE_WALK.put(Location.FALADOR_FARM, 53);
 		SPIRIT_TREE_WALK.put(Location.VARROCK, 81);
@@ -242,6 +263,7 @@ public final class TravelTimes
 		RENU_PAD_WALK.put(Location.NEMUS_RETREAT, 71);
 		RENU_PAD_WALK.put(Location.ALDARIN_HOPS, 42);
 		RENU_PAD_WALK.put(Location.LOCUS_OASIS, 38);
+		RENU_PAD_WALK.put(Location.AUBURNVALE, 36);
 
 		// From the stop's patch furthest from the bank (the one most likely done last, elzerma) to the nearest bank,
 		// measured on Shortest Path's map with its bank tiles. Catherby: herb 38, fruit tree 54. Farming Guild:
@@ -251,7 +273,7 @@ public final class TravelTimes
 		// The Tree Gnome Stronghold bank by the tree patch, upstairs (estimate: the ladder isn't on the map)
 		BANK_TILES.put(Location.GNOME_STRONGHOLD, 10);
 		// Bank chest by the fruit tree
-		BANK_TILES.put(Location.FARMING_GUILD, 38);
+		BANK_TILES.put(Location.FARMING_GUILD, 52);
 		// The bank buffalo on the east side of the camp
 		BANK_TILES.put(Location.NEMUS_RETREAT, 25);
 		BANK_TILES.put(Location.CATHERBY, 54);
@@ -266,6 +288,10 @@ public final class TravelTimes
 		BANK_TILES.put(Location.PRIFDDINAS, 42);
 		// Surface to the bank chest on the island, then dive back (estimate: 2D distance is the wrong plane)
 		BANK_TILES.put(Location.FOSSIL_ISLAND_UNDERWATER, 40);
+		BANK_TILES.put(Location.DRAYNOR_MANOR, 124);
+		BANK_TILES.put(Location.AUBURNVALE, 36);
+		BANK_TILES.put(Location.CANIFIS, 57);
+		BANK_TILES.put(Location.AL_KHARID, 52);
 
 		// Bank booths and chests, from Shortest Path's bank list
 		BANK_POINTS.put(Location.CATHERBY, new WorldPoint(2807, 3441, 0));
@@ -282,6 +308,10 @@ public final class TravelTimes
 		BANK_POINTS.put(Location.ALDARIN_HOPS, new WorldPoint(1399, 2927, 0));
 		BANK_POINTS.put(Location.PRIFDDINAS, new WorldPoint(3256, 6106, 0));
 		BANK_POINTS.put(Location.FOSSIL_ISLAND_UNDERWATER, new WorldPoint(3766, 3899, 0));
+		BANK_POINTS.put(Location.DRAYNOR_MANOR, new WorldPoint(3092, 3242, 0));
+		BANK_POINTS.put(Location.AUBURNVALE, new WorldPoint(1416, 3350, 0));
+		BANK_POINTS.put(Location.CANIFIS, new WorldPoint(3512, 3478, 0));
+		BANK_POINTS.put(Location.AL_KHARID, new WorldPoint(3269, 3164, 0));
 	}
 
 	private TravelTimes()

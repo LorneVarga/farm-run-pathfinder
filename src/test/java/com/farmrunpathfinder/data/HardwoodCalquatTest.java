@@ -6,6 +6,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.ItemID;
 import org.junit.Test;
 
 public class HardwoodCalquatTest
@@ -65,6 +66,19 @@ public class HardwoodCalquatTest
 		assertTrue(PatchType.CELASTRUS.harvestsBeforeClear());
 		assertEquals(800, Crop.CELASTRUS.getGrowthMinutes());
 		assertEquals(8, Crop.CELASTRUS.getPaymentQuantity());
+	}
+
+	@Test
+	public void redwoodIsCheckedThenLeftGrown()
+	{
+		decodes(PatchType.REDWOOD, 8, Crop.REDWOOD, PatchState.GROWING, 0);
+		decodes(PatchType.REDWOOD, 37, Crop.REDWOOD, PatchState.CHECK_HEALTH, 10);
+		decodes(PatchType.REDWOOD, 41, Crop.REDWOOD, PatchState.HARVESTABLE, 0);
+		assertTrue(PatchType.REDWOOD.isHealthChecked());
+		assertFalse(PatchType.REDWOOD.harvestsBeforeClear());
+		assertEquals(6400, Crop.REDWOOD.getGrowthMinutes());
+		assertEquals(6, Crop.REDWOOD.getPaymentQuantity());
+		assertEquals(ItemID.DRAGONFRUIT, Crop.REDWOOD.getPaymentItemId());
 	}
 
 	@Test

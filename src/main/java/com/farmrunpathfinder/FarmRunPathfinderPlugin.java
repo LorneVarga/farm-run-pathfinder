@@ -21,6 +21,7 @@ import com.farmrunpathfinder.run.GuidanceOverlay;
 import com.farmrunpathfinder.run.HighlightOverlay;
 import com.farmrunpathfinder.run.HintArrowController;
 import com.farmrunpathfinder.run.ItemHighlightOverlay;
+import com.farmrunpathfinder.run.PatchTimersOverlay;
 import com.farmrunpathfinder.run.RunSession;
 import com.farmrunpathfinder.run.RunView;
 import com.farmrunpathfinder.run.SceneTracker;
@@ -147,6 +148,9 @@ public class FarmRunPathfinderPlugin extends Plugin
 	private SpellHighlightOverlay spellHighlightOverlay;
 
 	@Inject
+	private PatchTimersOverlay patchTimersOverlay;
+
+	@Inject
 	private SceneTracker sceneTracker;
 
 	@Inject
@@ -203,6 +207,7 @@ public class FarmRunPathfinderPlugin extends Plugin
 		overlayManager.add(itemHighlightOverlay);
 		overlayManager.add(spellHighlightOverlay);
 		overlayManager.add(vineOverlay);
+		overlayManager.add(patchTimersOverlay);
 
 		final BufferedImage icon = ImageUtil.loadImageResource(getClass(), "icon.png");
 		navButton = NavigationButton.builder()
@@ -228,6 +233,7 @@ public class FarmRunPathfinderPlugin extends Plugin
 		overlayManager.remove(itemHighlightOverlay);
 		overlayManager.remove(spellHighlightOverlay);
 		overlayManager.remove(vineOverlay);
+		overlayManager.remove(patchTimersOverlay);
 		itemHighlightOverlay.clearCache();
 		clientThread.invoke(() ->
 		{

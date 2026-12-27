@@ -91,7 +91,13 @@ public enum Crop
 	// Mernia protects each underwater patch for 200 numulites (wiki: Mernia)
 	SEAWEED(PatchType.SEAWEED, "Giant seaweed", 23, ItemID.SEAWEED_SEED, 10, 5, ItemID.FOSSIL_NUMULITE, 200),
 	// Taylor protects it for 8 potato cacti (wiki: Celastrus sapling)
-	CELASTRUS(PatchType.CELASTRUS, "Celastrus", 85, ItemID.PLANTPOT_CELASTRUS_TREE_SAPLING, 160, 6, ItemID.CACTUS_POTATO, 8);
+	CELASTRUS(PatchType.CELASTRUS, "Celastrus", 85, ItemID.PLANTPOT_CELASTRUS_TREE_SAPLING, 160, 6, ItemID.CACTUS_POTATO, 8),
+	// Alexandra protects it for 6 dragonfruit (wiki: Redwood tree (Farming))
+	REDWOOD(PatchType.REDWOOD, "Redwood", 90, ItemID.PLANTPOT_REDWOOD_TREE_SAPLING, 640, 11, ItemID.DRAGONFRUIT, 6),
+	BELLADONNA(PatchType.BELLADONNA, "Belladonna", 63, ItemID.BELLADONNA_SEED, 80, 5, NONE, 0),
+	MUSHROOM(PatchType.MUSHROOM, "Mushroom", 53, ItemID.MUSHROOM_SEED, 40, 7, NONE, 0),
+	CACTUS(PatchType.CACTUS, "Cactus", 55, ItemID.CACTUS_SEED, 80, 8, ItemID.CADAVABERRIES, 6),
+	POTATO_CACTUS(PatchType.CACTUS, "Potato cactus", 64, ItemID.POTATO_CACTUS_SEED, 10, 8, ItemID.SNAPE_GRASS, 8);
 
 	/**
 	 * Minutes for one fruit to regrow on a grown fruit tree. RuneLite uses 45; the wiki says 40
@@ -100,6 +106,8 @@ public enum Crop
 	public static final int FRUIT_REGROW_MINUTES = 45;
 	/** Coins a gardener charges to remove a grown tree or fruit tree (wiki). */
 	public static final int CLEAR_PATCH_COINS = 200;
+	/** Alexandra's fee to remove a redwood: the tree can't be chopped or dug up (wiki). */
+	public static final int REDWOOD_CLEAR_COINS = 2000;
 
 	private final PatchType type;
 	private final String displayName;
@@ -182,5 +190,33 @@ public enum Crop
 	public boolean hasPayment()
 	{
 		return paymentItemId != NONE;
+	}
+
+	/** Minutes for a cactus spine or potato cactus to regrow (RuneLite Produce). */
+	public int getRegrowMinutes()
+	{
+		if (this == CACTUS)
+		{
+			return 20;
+		}
+		if (this == POTATO_CACTUS)
+		{
+			return 5;
+		}
+		return 0;
+	}
+
+	/** Harvest lives on a grown cactus (RuneLite Produce: 4) or potato cactus (7). */
+	public int getHarvestLives()
+	{
+		if (this == CACTUS)
+		{
+			return 4;
+		}
+		if (this == POTATO_CACTUS)
+		{
+			return 7;
+		}
+		return 0;
 	}
 }

@@ -444,4 +444,32 @@ public class RoutePlannerTest
 			new Holdings(worn, Collections.emptyMap(), Collections.emptySet(), false, false), poh,
 			LearnedTimes.NONE).getMethod());
 	}
+
+	@Test
+	public void greatConchUsesHouseFairyRingWithMaxCape()
+	{
+		final Map<Quest, QuestState> quests = new EnumMap<>(Quest.class);
+		quests.put(Quest.TROUBLED_TORTUGANS, QuestState.IN_PROGRESS);
+		final Map<Skill, Integer> levels = new EnumMap<>(Skill.class);
+		for (Skill skill : AccessSnapshot.REAL_SKILLS)
+		{
+			levels.put(skill, 99);
+		}
+		final AccessSnapshot access = new AccessSnapshot(true, quests, levels, Collections.emptySet(),
+			EnumSet.of(Unlock.FAIRY_RINGS), HousePortal.BRIMHAVEN);
+		final Map<Integer, Integer> bankItems = new HashMap<>();
+		bankItems.put(ItemID.SKILLCAPE_MAX, 1);
+		bankItems.put(ItemID.LUNAR_MOONCLAN_LIMINAL_STAFF, 1);
+		final Map<Holdings.Source, Map<Integer, Integer>> items = new EnumMap<>(Holdings.Source.class);
+		items.put(Holdings.Source.BANK, bankItems);
+		final Holdings holdings = new Holdings(items, Collections.emptyMap(), Collections.emptySet(), true, false);
+		final RunConfig config = new RunConfig().sanitise();
+		final PohSetup poh = new PohSetup();
+		poh.setPortal(HousePortal.BRIMHAVEN);
+		poh.setFairyRing(true);
+		assertEquals(TravelMethod.FAIRY_RING_CJQ, RoutePlanner.between(null, Location.GREAT_CONCH, config, access,
+			holdings, poh, LearnedTimes.NONE).getMethod());
+		assertEquals(Departure.POH_FAIRY_RING, RoutePlanner.between(null, Location.GREAT_CONCH, config, access,
+			holdings, poh, LearnedTimes.NONE).getDeparture());
+	}
 }

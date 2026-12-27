@@ -62,13 +62,26 @@ public final class MetaOrder
 	private static final List<Location> HARDWOOD = Collections.unmodifiableList(Arrays.asList(Location.FOSSIL_ISLAND,
 		Location.LOCUS_OASIS));
 
-	private static final List<Location> CALQUAT = Collections.unmodifiableList(Arrays.asList(Location.TAI_BWO_WANNAI, KASTORI));
+	private static final List<Location> CALQUAT = Collections.unmodifiableList(
+		Arrays.asList(Location.TAI_BWO_WANNAI, KASTORI, Location.GREAT_CONCH));
 
 	private static final List<Location> SEAWEED = Collections.unmodifiableList(
 		Collections.singletonList(Location.FOSSIL_ISLAND_UNDERWATER));
 
 	private static final List<Location> CELASTRUS = Collections.unmodifiableList(
 		Collections.singletonList(Location.FARMING_GUILD));
+
+	private static final List<Location> REDWOOD = Collections.unmodifiableList(
+		Collections.singletonList(Location.FARMING_GUILD));
+
+	private static final List<Location> BELLADONNA = Collections.unmodifiableList(
+		Arrays.asList(Location.DRAYNOR_MANOR, Location.AUBURNVALE));
+
+	private static final List<Location> MUSHROOM = Collections.unmodifiableList(
+		Collections.singletonList(Location.CANIFIS));
+
+	private static final List<Location> CACTUS = Collections.unmodifiableList(
+		Arrays.asList(Location.AL_KHARID, Location.FARMING_GUILD));
 
 	private MetaOrder()
 	{
@@ -118,6 +131,14 @@ public final class MetaOrder
 				return SEAWEED;
 			case CELASTRUS:
 				return CELASTRUS;
+			case REDWOOD:
+				return REDWOOD;
+			case BELLADONNA:
+				return BELLADONNA;
+			case MUSHROOM:
+				return MUSHROOM;
+			case CACTUS:
+				return CACTUS;
 			default:
 				throw new IllegalArgumentException("No meta order for " + type);
 		}

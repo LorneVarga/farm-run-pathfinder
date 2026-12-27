@@ -52,6 +52,8 @@ public enum Spell
 		of(1, EARTH), of(1, WATER), of(1, LAW)),
 	BATTLEFRONT_TELEPORT("Battlefront Teleport", Spellbook.ARCEUUS, 23, ItemID.TELETAB_BATTLEFRONT, null,
 		of(1, EARTH), of(1, FIRE), of(1, LAW)),
+	SALVE_GRAVEYARD_TELEPORT("Salve Graveyard Teleport", Spellbook.ARCEUUS, 40, ItemID.TELETAB_SALVE, Quest.PRIEST_IN_PERIL,
+		of(1, LAW), of(2, SOUL)),
 	FENKENSTRAINS_CASTLE_TELEPORT("Fenkenstrain's Castle Teleport", Spellbook.ARCEUUS, 48, ItemID.TELETAB_FENK,
 		Quest.PRIEST_IN_PERIL,
 		of(1, EARTH), of(1, SOUL), of(1, LAW)),

@@ -134,7 +134,16 @@ public final class RunSelector
 	/** A patch is due unless it is still growing (SPEC 10). Never-seen patches count as due. */
 	public static boolean isDue(PatchPrediction prediction)
 	{
-		return prediction == null || prediction.getState() != PatchState.GROWING;
+		if (prediction == null)
+		{
+			return true;
+		}
+		// A checked redwood stays as a tree to chop; the farm run is done with it until it dies or is cleared
+		if (prediction.getPatch().getType() == PatchType.REDWOOD && prediction.getState() == PatchState.HARVESTABLE)
+		{
+			return false;
+		}
+		return prediction.getState() != PatchState.GROWING;
 	}
 
 	/** How many of {@code total} patches must be due to reach {@code percent}, rounded up. */

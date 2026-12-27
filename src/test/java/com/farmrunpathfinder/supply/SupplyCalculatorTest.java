@@ -203,6 +203,21 @@ public class SupplyCalculatorTest
 	}
 
 	@Test
+	public void redwoodRunTakesDragonfruitAndNoAxe()
+	{
+		final Map<Integer, Integer> bank = new HashMap<>();
+		bank.put(ItemID.PLANTPOT_REDWOOD_TREE_SAPLING, 1);
+		bank.put(ItemID.DRAGONFRUIT, 6);
+		final SupplyPlan plan = plan(onlyType(PatchType.REDWOOD), AccessSnapshot.UNKNOWN,
+			holdings(bank, Collections.emptySet()), NEVER_SEEN, true);
+		assertEquals(1, plan.patchTotal());
+		assertEquals(1, find(plan, "item " + ItemID.PLANTPOT_REDWOOD_TREE_SAPLING).getNeed());
+		assertEquals(6, find(plan, "item " + ItemID.DRAGONFRUIT + " (noted)").getNeed());
+		assertNull(find(plan, "Axe"));
+		assertNull(find(plan, "Coins"));
+	}
+
+	@Test
 	public void growingPatchesAreNotDue()
 	{
 		final Function<Patch, PatchPrediction> predictions = p ->
@@ -644,6 +659,24 @@ public class SupplyCalculatorTest
 		runes.put(ItemID.DUSTRUNE, dust);
 		runes.put(ItemID.LAWRUNE, laws);
 		return new Holdings(items, runes, Collections.emptySet(), true, false);
+	}
+
+	@Test
+	public void runePouchIsListedWhenTheRunUsesRunes()
+	{
+		final Map<Integer, Integer> inventory = new HashMap<>();
+		inventory.put(ItemID.BH_RUNE_POUCH, 1);
+		final Map<Integer, Integer> pouch = new HashMap<>();
+		pouch.put(ItemID.LAWRUNE, 100);
+		pouch.put(ItemID.AIRRUNE, 100);
+		pouch.put(ItemID.EARTHRUNE, 100);
+		final Map<Holdings.Source, Map<Integer, Integer>> items = new EnumMap<>(Holdings.Source.class);
+		items.put(Holdings.Source.INVENTORY, inventory);
+		items.put(Holdings.Source.BANK, Collections.singletonMap(ItemID.SPADE, 1));
+		final Holdings holdings = new Holdings(items, pouch, Collections.emptySet(), true, false);
+		final SupplyPlan plan = plan(onlyType(PatchType.TREE), AccessSnapshot.UNKNOWN, holdings, NEVER_SEEN, true);
+		assertNotNull(find(plan, "Rune pouch"));
+		assertTrue(plan.getRuneSummary(), plan.getRuneSummary().toLowerCase().contains("rune pouch"));
 	}
 
 	@Test

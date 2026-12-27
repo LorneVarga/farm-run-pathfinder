@@ -16,6 +16,9 @@ public class CropDataTest
 		assertEquals(5, countOfType(PatchType.TREE));
 		assertEquals(8, countOfType(PatchType.FRUIT_TREE));
 		assertEquals(15, countOfType(PatchType.HERB));
+		assertEquals(1, countOfType(PatchType.BELLADONNA));
+		assertEquals(1, countOfType(PatchType.MUSHROOM));
+		assertEquals(2, countOfType(PatchType.CACTUS));
 	}
 
 	@Test

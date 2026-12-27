@@ -112,6 +112,18 @@ public interface FarmRunPathfinderConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "patchTimersOverlay",
+		name = "Patch timers overlay",
+		description = "Show ticked patches and their timers on screen",
+		hidden = true,
+		position = 11
+	)
+	default boolean patchTimersOverlay()
+	{
+		return true;
+	}
+
 	@Alpha
 	@ConfigItem(
 		keyName = "patchColour",

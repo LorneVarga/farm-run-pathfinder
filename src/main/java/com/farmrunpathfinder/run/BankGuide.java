@@ -1,5 +1,6 @@
 package com.farmrunpathfinder.run;
 
+import com.farmrunpathfinder.data.SupplyItems;
 import com.farmrunpathfinder.settings.Outfit;
 import com.farmrunpathfinder.supply.Holdings;
 import com.farmrunpathfinder.supply.SupplyLine;
@@ -46,11 +47,21 @@ final class BankGuide
 	static Set<Integer> toDeposit(SupplyPlan part, Holdings holdings, IntUnaryOperator noted)
 	{
 		final Set<Integer> needed = new HashSet<>();
+		boolean runes = false;
 		for (SupplyLine line : part.getLines())
 		{
 			for (int id : line.getItemIds())
 			{
 				needed.add(id);
+			}
+			runes |= line.getGroup() == SupplyLine.Group.RUNES;
+		}
+		// The pouch itself isn't a rune, but a run that uses runes keeps it (its contents count as inventory)
+		if (runes)
+		{
+			for (int pouch : SupplyItems.RUNE_POUCHES)
+			{
+				needed.add(pouch);
 			}
 		}
 		final Set<Integer> deposit = new LinkedHashSet<>();

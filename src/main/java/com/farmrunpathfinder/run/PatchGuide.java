@@ -193,6 +193,10 @@ class PatchGuide
 			: text.contains("calquat") ? PatchType.CALQUAT
 			: text.contains("seaweed") ? PatchType.SEAWEED
 			: text.contains("celastrus") ? PatchType.CELASTRUS
+			: text.contains("redwood") ? PatchType.REDWOOD
+			: text.contains("belladonna") || text.contains("nightshade") ? PatchType.BELLADONNA
+			: text.contains("mushroom") ? PatchType.MUSHROOM
+			: text.contains("cactus") ? PatchType.CACTUS
 			: text.contains("tree") ? PatchType.TREE : null;
 		Patch found = null;
 		for (Patch patch : here)
@@ -416,6 +420,13 @@ class PatchGuide
 				}
 				break;
 			case PICK:
+				if (currentPatch.getType() == PatchType.BELLADONNA)
+				{
+					for (int gloves : SupplyItems.NIGHTSHADE_GLOVES)
+					{
+						items.add(gloves);
+					}
+				}
 				if (currentPatch.getType() == PatchType.HERB
 					&& holdingsTracker.getHoldings().countAny(SupplyItems.OPEN_HERB_SACKS) == 0)
 				{
@@ -485,6 +496,24 @@ class PatchGuide
 		final Map<Integer, Integer> inventory = holdings.in(Holdings.Source.INVENTORY);
 		final Map<Integer, Integer> worn = holdings.in(Holdings.Source.WORN);
 		final Map<Integer, Integer> leprechaun = holdings.in(Holdings.Source.LEPRECHAUN);
+		if (currentPatch.getType() == PatchType.BELLADONNA && currentAction == StepAdvisor.Action.PICK)
+		{
+			for (int id : needed)
+			{
+				if (worn.getOrDefault(id, 0) > 0)
+				{
+					return null;
+				}
+			}
+			for (int id : needed)
+			{
+				if (inventory.getOrDefault(id, 0) > 0)
+				{
+					return "Wear gloves to pick nightshade";
+				}
+			}
+			return "You aren't carrying gloves";
+		}
 		Integer stored = null;
 		for (int id : needed)
 		{
@@ -587,6 +616,24 @@ class PatchGuide
 		if (patch.getType() == PatchType.SEAWEED)
 		{
 			return action == StepAdvisor.Action.PICK ? 1 : 0;
+		}
+		if (patch.getType() == PatchType.BELLADONNA
+			|| (patch.getType() == PatchType.CACTUS && (live == null || live.getCrop() != Crop.POTATO_CACTUS)))
+		{
+			// Nightshade and cactus spines stack
+			return 0;
+		}
+		if (patch.getType() == PatchType.CACTUS)
+		{
+			return action == StepAdvisor.Action.PICK && live != null ? live.getStage() : 0;
+		}
+		if (patch.getType() == PatchType.MUSHROOM)
+		{
+			if (action != StepAdvisor.Action.PICK)
+			{
+				return 0;
+			}
+			return live == null ? 6 : Math.max(1, 6 - live.getStage());
 		}
 		if (!patch.getType().isHealthChecked())
 		{

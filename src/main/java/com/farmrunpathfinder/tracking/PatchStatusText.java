@@ -47,6 +47,18 @@ public final class PatchStatusText
 				{
 					return "Something else ready";
 				}
+				if (type == PatchType.CACTUS)
+				{
+					final int left = p.getStage();
+					if (left == 0)
+					{
+						return crop + " - ready to clear";
+					}
+					final String count = crop + " - " + left + " left";
+					return left < p.getCrop().getHarvestLives() - 1 && p.getDoneAt() > now
+						? count + " (full in " + duration(p.getDoneAt() - now) + ")"
+						: count;
+				}
 				if (!type.isHealthChecked())
 				{
 					return crop + " - ready to pick";
@@ -59,7 +71,7 @@ public final class PatchStatusText
 						? count + " (full in " + duration(p.getDoneAt() - now) + ")"
 						: count;
 				}
-				return crop + " - grown, ready to clear";
+				return type == PatchType.REDWOOD ? crop + " - grown" : crop + " - grown, ready to clear";
 			case STUMP:
 				return crop + " - stump";
 			case DISEASED:

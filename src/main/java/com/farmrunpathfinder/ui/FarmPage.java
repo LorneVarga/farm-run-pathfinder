@@ -261,6 +261,11 @@ class FarmPage extends SetupPanel
 			{
 				continue;
 			}
+			if (type == PatchType.REDWOOD)
+			{
+				s.addContent(note("A grown redwood stays for chopping. Alexandra clears it for 2,000 coins."));
+				continue;
+			}
 			s.addContent(checkBox("Pay 200 coins to clear grown " + type.getDisplayName().toLowerCase() + "s",
 				config.getPayToClear().contains(type), true,
 				"The gardener removes the old tree, so no axe is needed",

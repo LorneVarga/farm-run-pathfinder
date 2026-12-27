@@ -1,6 +1,8 @@
 package com.farmrunpathfinder.data.travel;
 
 import static com.farmrunpathfinder.data.PatchType.ALLOTMENT;
+import static com.farmrunpathfinder.data.PatchType.BELLADONNA;
+import static com.farmrunpathfinder.data.PatchType.CACTUS;
 import static com.farmrunpathfinder.data.PatchType.CALQUAT;
 import static com.farmrunpathfinder.data.PatchType.CELASTRUS;
 import static com.farmrunpathfinder.data.PatchType.FLOWER;
@@ -8,6 +10,8 @@ import static com.farmrunpathfinder.data.PatchType.FRUIT_TREE;
 import static com.farmrunpathfinder.data.PatchType.HARDWOOD;
 import static com.farmrunpathfinder.data.PatchType.HERB;
 import static com.farmrunpathfinder.data.PatchType.HOPS;
+import static com.farmrunpathfinder.data.PatchType.MUSHROOM;
+import static com.farmrunpathfinder.data.PatchType.REDWOOD;
 import static com.farmrunpathfinder.data.PatchType.SEAWEED;
 import static com.farmrunpathfinder.data.PatchType.TREE;
 import com.farmrunpathfinder.data.AchievementDiary;
@@ -92,16 +96,17 @@ public enum TravelMethod
 
 	// Farming Guild (tree, herb, fruit tree)
 	FARMING_CAPE(item(Location.FARMING_GUILD, "Farming cape", TravelKind.CAPE, TravelItem.FARMING_CAPE)
-		.primaryFor(TREE, FRUIT_TREE, HERB, ALLOTMENT, FLOWER, CELASTRUS)),
+		.primaryFor(TREE, FRUIT_TREE, HERB, ALLOTMENT, FLOWER, CELASTRUS, REDWOOD, CACTUS)),
 	SKILLS_NECKLACE_FARMING_GUILD(item(Location.FARMING_GUILD, "Skills necklace (Farming Guild)",
 		TravelKind.JEWELLERY, TravelItem.SKILLS_NECKLACE).jewelleryBox(JewelleryBoxTier.FANCY)
-		.primaryFor(TREE, FRUIT_TREE, HERB, ALLOTMENT, FLOWER, CELASTRUS).note("Lands inside the guild with 45 Farming")),
+		.primaryFor(TREE, FRUIT_TREE, HERB, ALLOTMENT, FLOWER, CELASTRUS, REDWOOD, CACTUS).note("Lands inside the guild with 45 Farming")),
 	MAX_CAPE_FARMING_GUILD(item(Location.FARMING_GUILD, "Max cape (Farming Guild)",
 		TravelKind.CAPE, TravelItem.MAX_CAPE)),
 	SPIRIT_TREE_FARMING_GUILD(spiritTree(Location.FARMING_GUILD, "Spirit tree (Farming Guild)")
 		.requires(Requirement.unlock(Unlock.SPIRIT_TREE_FARMING_GUILD))),
 	FAIRY_RING_CIR(fairyRing(Location.FARMING_GUILD, "CIR")),
-	BATTLEFRONT_TELEPORT(spell(Location.FARMING_GUILD, Spell.BATTLEFRONT_TELEPORT)),
+	BATTLEFRONT_TELEPORT(spell(Location.FARMING_GUILD, Spell.BATTLEFRONT_TELEPORT)
+		.nexus(PortalNexus.Destination.BATTLEFRONT)),
 	RADAS_BLESSING_MOUNT_KARUULM(item(Location.FARMING_GUILD, "Rada's blessing (Mount Karuulm)",
 		TravelKind.DIARY_ITEM, TravelItem.RADAS_BLESSING)
 		.then(JourneyStep.way("Climb down Mount Karuulm and head south-west to the guild", "down the mountain"))),
@@ -161,6 +166,7 @@ public enum TravelMethod
 	EXPLORERS_RING_CABBAGE_PATCH(item(Location.FALADOR_FARM, "Explorer's ring (cabbage patch)",
 		TravelKind.DIARY_ITEM, TravelItem.EXPLORERS_RING).primaryFor(HERB, ALLOTMENT, FLOWER).note("Ring 2: 3 uses per day")),
 	DRAYNOR_MANOR_TELEPORT(spell(Location.FALADOR_FARM, Spell.DRAYNOR_MANOR_TELEPORT)
+		.nexus(PortalNexus.Destination.DRAYNOR_MANOR)
 		.then(JourneyStep.way("Leave the manor grounds by the south gate", "out of the manor grounds"))),
 	SPIRIT_TREE_PORT_SARIM(spiritTree(Location.FALADOR_FARM, "Spirit tree (Port Sarim)")
 		.requires(Requirement.unlock(Unlock.SPIRIT_TREE_PORT_SARIM))),
@@ -302,6 +308,49 @@ public enum TravelMethod
 		TravelKind.TABLET, TravelItem.TAI_BWO_WANNAI_SCROLL).primaryFor(CALQUAT)),
 	FAIRY_RING_CKR(fairyRing(Location.TAI_BWO_WANNAI, "CKR")),
 	GLORY_TAI_BWO_WANNAI(item(Location.TAI_BWO_WANNAI, "Amulet of glory (Karamja)",
+		TravelKind.JEWELLERY, TravelItem.AMULET_OF_GLORY).jewelleryBox(JewelleryBoxTier.ORNATE)),
+
+	// Great Conch (calquat): house fairy ring via max/construction cape is the usual fast way
+	FAIRY_RING_CJQ(fairyRing(Location.GREAT_CONCH, "CJQ").primaryFor(CALQUAT)
+		.requires(Requirement.questStarted(Quest.TROUBLED_TORTUGANS))
+		.then(JourneyStep.shortcut(50, "Climb the rocks south of the fairy ring, then run west to the calquat patch",
+			"Run south around the cliff, then west to the calquat patch", "rocks south of the fairy ring"))),
+
+	// Draynor Manor (belladonna). Existing manor/glory/explorer methods still go to the Falador farm.
+	DRAYNOR_MANOR_TELEPORT_PATCH(spell(Location.DRAYNOR_MANOR, Spell.DRAYNOR_MANOR_TELEPORT)
+		.nexus(PortalNexus.Destination.DRAYNOR_MANOR).primaryFor(BELLADONNA)),
+	EXPLORERS_RING_DRAYNOR_MANOR(item(Location.DRAYNOR_MANOR, "Explorer's ring (cabbage patch)",
+		TravelKind.DIARY_ITEM, TravelItem.EXPLORERS_RING).note("Ring 2: 3 uses per day")),
+	GLORY_DRAYNOR_MANOR(item(Location.DRAYNOR_MANOR, "Amulet of glory (Draynor Village)",
+		TravelKind.JEWELLERY, TravelItem.AMULET_OF_GLORY).jewelleryBox(JewelleryBoxTier.ORNATE)),
+	FALADOR_TELEPORT_DRAYNOR_MANOR(spell(Location.DRAYNOR_MANOR, Spell.FALADOR_TELEPORT)),
+	SPIRIT_TREE_PORT_SARIM_MANOR(spiritTree(Location.DRAYNOR_MANOR, "Spirit tree (Port Sarim)")
+		.requires(Requirement.unlock(Unlock.SPIRIT_TREE_PORT_SARIM))),
+
+	// Auburnvale (belladonna): AIS and the Auburnvale quetzal, not the Nemus Retreat camp walks
+	FAIRY_RING_AIS_AUBURNVALE(fairyRing(Location.AUBURNVALE, "AIS").primaryFor(BELLADONNA)),
+	QUETZAL_AUBURNVALE_BELLADONNA(quetzal(Location.AUBURNVALE, "Quetzal whistle (Auburnvale)")),
+	PENDANT_OF_ATES_NEMUS_AUBURNVALE(item(Location.AUBURNVALE, "Pendant of Ates (Nemus Retreat)",
+		TravelKind.ITEM, TravelItem.PENDANT_OF_ATES)
+		.requires(Requirement.unlock(Unlock.ATES_STATUE_NEMUS_RETREAT))),
+
+	// Canifis mushroom patch
+	FAIRY_RING_CKS(fairyRing(Location.CANIFIS, "CKS").primaryFor(MUSHROOM)),
+	DIARY_CAPE_CANIFIS(item(Location.CANIFIS, "Achievement diary cape (Le-sabrè)",
+		TravelKind.CAPE, TravelItem.ACHIEVEMENT_DIARY_CAPE)),
+	SALVE_GRAVEYARD_TELEPORT(spell(Location.CANIFIS, Spell.SALVE_GRAVEYARD_TELEPORT)
+		.nexus(PortalNexus.Destination.SALVE_GRAVEYARD)),
+	KHARYRLL_TELEPORT_CANIFIS(spell(Location.CANIFIS, Spell.KHARYRLL_TELEPORT)
+		.nexus(PortalNexus.Destination.KHARYRLL)),
+	FENKENSTRAINS_CASTLE_TELEPORT_CANIFIS(spell(Location.CANIFIS, Spell.FENKENSTRAINS_CASTLE_TELEPORT)
+		.nexus(PortalNexus.Destination.FENKENSTRAINS_CASTLE)),
+	SLAYER_RING_SLAYER_TOWER(item(Location.CANIFIS, "Slayer ring (Slayer Tower)",
+		TravelKind.JEWELLERY, TravelItem.SLAYER_RING).requires(Requirement.quest(Quest.PRIEST_IN_PERIL))),
+
+	// Al Kharid cactus. Gnome gliders are not planned (must be boarded at a specific stop).
+	RING_OF_DUELING_EMIRS_ARENA(item(Location.AL_KHARID, "Ring of dueling (Emir's Arena)",
+		TravelKind.JEWELLERY, TravelItem.RING_OF_DUELING).jewelleryBox(JewelleryBoxTier.BASIC).primaryFor(CACTUS)),
+	GLORY_AL_KHARID(item(Location.AL_KHARID, "Amulet of glory (Al Kharid)",
 		TravelKind.JEWELLERY, TravelItem.AMULET_OF_GLORY).jewelleryBox(JewelleryBoxTier.ORNATE));
 
 	private final Location destination;

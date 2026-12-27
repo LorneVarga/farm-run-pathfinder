@@ -28,6 +28,60 @@ public final class PatchStateDecoder
 		TABLES.put(PatchType.CALQUAT, calquatTable());
 		TABLES.put(PatchType.SEAWEED, seaweedTable());
 		TABLES.put(PatchType.CELASTRUS, celastrusTable());
+		TABLES.put(PatchType.REDWOOD, redwoodTable());
+		TABLES.put(PatchType.BELLADONNA, belladonnaTable());
+		TABLES.put(PatchType.MUSHROOM, mushroomTable());
+		TABLES.put(PatchType.CACTUS, cactusTable());
+	}
+
+	/** RuneLite's BELLADONNA. */
+	private static DecodedPatch[] belladonnaTable()
+	{
+		final Table t = new Table();
+		t.weedsBeingRaked(0, 3);
+		t.counting(4, 7, Crop.BELLADONNA, PatchState.GROWING, 4);
+		t.single(8, Crop.BELLADONNA, PatchState.HARVESTABLE, 0);
+		t.counting(9, 11, Crop.BELLADONNA, PatchState.DISEASED, 8);
+		t.counting(12, 14, Crop.BELLADONNA, PatchState.DEAD, 11);
+		t.overgrown(15, 255);
+		return t.values;
+	}
+
+	/** RuneLite's MUSHROOM. */
+	private static DecodedPatch[] mushroomTable()
+	{
+		final Table t = new Table();
+		t.weedsBeingRaked(0, 3);
+		t.counting(4, 9, Crop.MUSHROOM, PatchState.GROWING, 4);
+		t.counting(10, 15, Crop.MUSHROOM, PatchState.HARVESTABLE, 10);
+		t.counting(16, 20, Crop.MUSHROOM, PatchState.DISEASED, 15);
+		t.counting(21, 25, Crop.MUSHROOM, PatchState.DEAD, 20);
+		t.overgrown(26, 255);
+		return t.values;
+	}
+
+	/**
+	 * RuneLite's CACTUS. Check-health is mapped to {@link PatchState#CHECK_HEALTH} (RuneLite leaves it as the
+	 * last growing stage) so the guide can ask for it. Harvestable counts lives left; 0 is empty and needs
+	 * clearing.
+	 */
+	private static DecodedPatch[] cactusTable()
+	{
+		final Table t = new Table();
+		t.weedsBeingRaked(0, 3);
+		t.overgrown(4, 7);
+		t.counting(8, 14, Crop.CACTUS, PatchState.GROWING, 8);
+		t.countingDown(15, 18, Crop.CACTUS, PatchState.HARVESTABLE);
+		t.counting(19, 24, Crop.CACTUS, PatchState.DISEASED, 18);
+		t.counting(25, 30, Crop.CACTUS, PatchState.DEAD, 24);
+		t.single(31, Crop.CACTUS, PatchState.CHECK_HEALTH, Crop.CACTUS.getStages() - 1);
+		t.counting(32, 38, Crop.POTATO_CACTUS, PatchState.GROWING, 32);
+		t.countingDown(39, 45, Crop.POTATO_CACTUS, PatchState.HARVESTABLE);
+		t.counting(46, 51, Crop.POTATO_CACTUS, PatchState.DISEASED, 45);
+		t.counting(52, 57, Crop.POTATO_CACTUS, PatchState.DEAD, 51);
+		t.single(58, Crop.POTATO_CACTUS, PatchState.CHECK_HEALTH, Crop.POTATO_CACTUS.getStages() - 1);
+		t.overgrown(59, 255);
+		return t.values;
 	}
 
 	/** RuneLite's CELASTRUS: check-health, then bark (3 down to 1), then chop, then stump. */
@@ -89,6 +143,29 @@ public final class PatchStateDecoder
 		final int dead = diseased + crop.getStages() - 2;
 		t.counting(diseased, dead - 1, crop, PatchState.DISEASED, diseased - 1);
 		t.counting(dead, dead + crop.getStages() - 3, crop, PatchState.DEAD, dead - 1);
+	}
+
+	/**
+	 * RuneLite's REDWOOD: growing, then check-health, then a choppable tree that stays (no stump). Value 18 is
+	 * the same grown tree RuneLite maps before the check-health value.
+	 */
+	private static DecodedPatch[] redwoodTable()
+	{
+		final Table t = new Table();
+		t.weedsBeingRaked(0, 3);
+		t.overgrown(4, 7);
+		t.counting(8, 17, Crop.REDWOOD, PatchState.GROWING, 8);
+		t.single(18, Crop.REDWOOD, PatchState.HARVESTABLE, 0);
+		t.counting(19, 27, Crop.REDWOOD, PatchState.DISEASED, 18);
+		t.counting(28, 36, Crop.REDWOOD, PatchState.DEAD, 27);
+		t.single(37, Crop.REDWOOD, PatchState.CHECK_HEALTH, Crop.REDWOOD.getStages() - 1);
+		t.overgrown(38, 40);
+		for (int v = 41; v <= 55; v++)
+		{
+			t.single(v, Crop.REDWOOD, PatchState.HARVESTABLE, 0);
+		}
+		t.overgrown(56, 255);
+		return t.values;
 	}
 
 	/** RuneLite's CALQUAT: like a fruit tree, its fruit (0-6) picked from a checked tree. */

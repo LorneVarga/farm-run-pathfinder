@@ -97,6 +97,18 @@ public class StepAdvisorTest
 	}
 
 	@Test
+	public void grownRedwoodIsLeftStanding()
+	{
+		final Patch p = Patch.FARMING_GUILD_REDWOOD;
+		final StepAdvisor.PatchGoal goal = new StepAdvisor.PatchGoal(p, Crop.REDWOOD, "Redwood sapling",
+			Compost.NONE, true, "6 x Dragonfruit (noted is fine)", false, false, false, true);
+		assertEquals(StepAdvisor.Action.CHECK_HEALTH,
+			action(goal, live(p, Crop.REDWOOD, PatchState.CHECK_HEALTH, 10)));
+		assertEquals(StepAdvisor.Action.DONE, action(goal, live(p, Crop.REDWOOD, PatchState.HARVESTABLE, 0)));
+		assertEquals(StepAdvisor.Action.PAY_TO_CLEAR, action(goal, live(p, Crop.REDWOOD, PatchState.DEAD, 1)));
+	}
+
+	@Test
 	public void objectivesAreShort()
 	{
 		assertEquals("Herb: harvest guam and plant ranarr", StepAdvisor.objectives(Patch.CATHERBY_HERB,

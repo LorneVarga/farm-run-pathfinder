@@ -24,6 +24,7 @@ public final class DailyLimits
 	{
 		USED_TODAY.put(TravelMethod.ARDOUGNE_CLOAK_FARM, VarbitID.ARDOUGNE_CLOAK_LOWBITS);
 		USED_TODAY.put(TravelMethod.EXPLORERS_RING_CABBAGE_PATCH, VarbitID.LUMBRIDGE_CABBAGE_TELEPORT);
+		USED_TODAY.put(TravelMethod.EXPLORERS_RING_DRAYNOR_MANOR, VarbitID.LUMBRIDGE_CABBAGE_TELEPORT);
 	}
 
 	private DailyLimits()
@@ -56,6 +57,7 @@ public final class DailyLimits
 				}
 				return holds.test(ItemID.ARDY_CAPE_MEDIUM) ? Integer.valueOf(3) : null;
 			case EXPLORERS_RING_CABBAGE_PATCH:
+			case EXPLORERS_RING_DRAYNOR_MANOR:
 				if (holds.test(ItemID.LUMBRIDGE_RING_ELITE) || holds.test(ItemID.LUMBRIDGE_RING_HARD))
 				{
 					return null;

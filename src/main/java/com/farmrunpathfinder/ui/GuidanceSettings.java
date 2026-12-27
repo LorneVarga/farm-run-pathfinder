@@ -39,7 +39,8 @@ final class GuidanceSettings
 	void resetDefaults()
 	{
 		for (String key : new String[]{"highlightPatch", "hintArrow", "highlightGardener", "highlightItems",
-			"highlightSpell", "vineHighlights", "shortestPathLines", "patchColour", "npcColour", "itemColour"})
+			"highlightSpell", "vineHighlights", "shortestPathLines", "patchTimersOverlay", "patchColour",
+			"npcColour", "itemColour"})
 		{
 			configManager.unsetConfiguration(FarmRunPathfinderConfig.GROUP, key);
 		}

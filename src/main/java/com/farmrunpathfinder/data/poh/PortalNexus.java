@@ -29,12 +29,15 @@ public final class PortalNexus
 	public enum Destination
 	{
 		ARDOUGNE("Ardougne"),
+		BATTLEFRONT("Battlefront"),
 		CATHERBY("Catherby"),
 		CIVITAS_ILLA_FORTIS("Civitas illa Fortis"),
+		DRAYNOR_MANOR("Draynor Manor"),
 		FENKENSTRAINS_CASTLE("Fenkenstrain's Castle"),
 		FISHING_GUILD("Fishing Guild"),
 		HARMONY_ISLAND("Harmony Island"),
 		KHARYRLL("Kharyrll"),
+		SALVE_GRAVEYARD("Salve Graveyard"),
 		TROLL_STRONGHOLD("Troll Stronghold"),
 		WEISS("Weiss");
 

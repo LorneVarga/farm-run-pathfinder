@@ -140,7 +140,14 @@ public final class SupplyCalculator
 			if (type.isProtectable())
 			{
 				// Only trees are cleared; a grown allotment or hops patch is just picked
-				if (type.isHealthChecked() && needsClearing(state))
+				if (type == PatchType.REDWOOD)
+				{
+					if (state == PatchState.DEAD)
+					{
+						coins += Crop.REDWOOD_CLEAR_COINS;
+					}
+				}
+				else if (type.isHealthChecked() && needsClearing(state))
 				{
 					if (config.getPayToClear().contains(type))
 					{
@@ -317,16 +324,16 @@ public final class SupplyCalculator
 
 		// Spells used on patches
 		final int herbs = patchCounts.getOrDefault(PatchType.HERB, 0);
-		// Magic secateurs also add to allotment and hops yields (wiki: Magic secateurs)
+		// Magic secateurs also add to allotment and hops yields (wiki: Magic secateurs). Not cactus or nightshade.
 		final int boosted = herbs + patchCounts.getOrDefault(PatchType.ALLOTMENT, 0) + patchCounts.getOrDefault(PatchType.HOPS, 0);
 		final boolean seeds = plantings.values().stream().anyMatch(crop -> crop.isSeed() && crop != Crop.SCARECROW);
-		if (config.isUseCurePlant() && herbs > 0)
+		final boolean curable = patches.stream().anyMatch(p -> p.getType().isCured());
+		if (config.isUseCurePlant() && curable)
 		{
 			addRunes(runeNeed, Spell.CURE_PLANT);
-			// Cast, if at all, at a herb patch, with the staff that was wielded on the way there
 			for (StaffPlanner.Leg leg : legs)
 			{
-				if (patches.stream().anyMatch(p -> p.getType() == PatchType.HERB && p.getLocation() == leg.location))
+				if (patches.stream().anyMatch(p -> p.getType().isCured() && p.getLocation() == leg.location))
 				{
 					addRunes(leg.backup, Spell.CURE_PLANT);
 				}
@@ -340,6 +347,10 @@ public final class SupplyCalculator
 		if (patchCounts.getOrDefault(PatchType.SEAWEED, 0) > 0)
 		{
 			extras.addAll(divingGear(holdings, warnings));
+		}
+		if (patchCounts.getOrDefault(PatchType.BELLADONNA, 0) > 0)
+		{
+			extras.add(glovesWearable(holdings));
 		}
 		if (fairyStaff)
 		{
@@ -454,6 +465,12 @@ public final class SupplyCalculator
 			free.addAll(swaps.free);
 			runes = runes(toCarry, free, holdings, carried, itemName);
 		}
+		if (!runeNeed.isEmpty() && StaffPlanner.pouchTypes(holdings) > 0)
+		{
+			final boolean divine = holdings.countAny(SupplyItems.DIVINE_RUNE_POUCHES) > 0;
+			lines.add(line(SupplyLine.Group.RUNES, divine ? "Divine rune pouch" : "Rune pouch", 1, holdings, carried,
+				pouchNote(holdings, itemName), 1, SupplyItems.RUNE_POUCHES));
+		}
 		lines.addAll(runes.lines);
 
 		// Coins
@@ -485,6 +502,11 @@ public final class SupplyCalculator
 		if (herbSack != null)
 		{
 			lines.add(herbSack);
+		}
+		final SupplyLine gloves = nightshadeGloves(patches, holdings, carried, wear);
+		if (gloves != null)
+		{
+			lines.add(gloves);
 		}
 		lines.addAll(compostLines(compost, holdings, carried, warnings));
 
@@ -553,8 +575,13 @@ public final class SupplyCalculator
 		// Filling up mid-run is said at the patch when it happens ("Inventory full: note produce..."), not here
 
 		lines.sort((a, b) -> a.getGroup().compareTo(b.getGroup()));
+		String runeSummary = runes.summary;
+		if (!holdings.getRunePouch().isEmpty() && runeSummary != null && !runeSummary.isEmpty())
+		{
+			runeSummary += "; rune pouch: " + pouchNote(holdings, itemName).replaceFirst("^Holds ", "");
+		}
 		return new SupplyPlan(Collections.unmodifiableList(lines), patchCounts, notDue, travelPlan, warnings, coins,
-			runes.summary, slots, Collections.unmodifiableMap(plantings), staffSwaps(swaps, holdings, itemName));
+			runeSummary, slots, Collections.unmodifiableMap(plantings), staffSwaps(swaps, holdings, itemName));
 	}
 
 	/** Setting off for this stop needs the fairy ring staff wielded (the ring itself, not just a way to it). */
@@ -691,6 +718,7 @@ public final class SupplyCalculator
 		static final Object MEDALLION = "medallion of the deep";
 		static final Object DIVING_HELMET = "fishbowl helmet";
 		static final Object DIVING_APPARATUS = "diving apparatus";
+		static final Object NIGHTSHADE_GLOVES = "gloves";
 		/**
 		 * One inventory slot in {@link #value}: twelfths, so a rune pouch's share of a slot (1/2, 1/3, 1/4) is whole.
 		 * Magic secateurs are worth 1, below any staff (elzerma: secateurs last).
@@ -870,6 +898,33 @@ public final class SupplyCalculator
 	/**
 	 * Medallion of the Deep in the neck, or a fishbowl helmet and diving apparatus if none is owned.
 	 */
+	private static Wearable glovesWearable(Holdings holdings)
+	{
+		return new Wearable(Wearable.NIGHTSHADE_GLOVES, TravelItem.WearSlot.HANDS, Wearable.NEEDED, 0,
+			wornAny(holdings, SupplyItems.NIGHTSHADE_GLOVES));
+	}
+
+	private static SupplyLine nightshadeGloves(List<Patch> patches, Holdings holdings, Holdings carried,
+		Map<TravelItem.WearSlot, Object> wear)
+	{
+		boolean belladonna = false;
+		for (Patch patch : patches)
+		{
+			belladonna |= patch.getType() == PatchType.BELLADONNA;
+		}
+		if (!belladonna)
+		{
+			return null;
+		}
+		final boolean worn = wear.get(TravelItem.WearSlot.HANDS) == Wearable.NIGHTSHADE_GLOVES
+			|| wornAny(holdings, SupplyItems.NIGHTSHADE_GLOVES);
+		final SupplyLine line = line(SupplyLine.Group.TOOLS, "Gloves", 1, holdings, carried,
+			worn ? "Wear them to pick nightshade: no inventory slot"
+				: "Needed to pick nightshade; mime gloves do not count",
+			worn ? 0 : 1, SupplyItems.NIGHTSHADE_GLOVES);
+		return worn ? line.worn() : line;
+	}
+
 	private static List<Wearable> divingGear(Holdings holdings, List<String> warnings)
 	{
 		if (holdings.countAny(SupplyItems.MEDALLION_OF_THE_DEEP) > 0)
@@ -1289,6 +1344,17 @@ public final class SupplyCalculator
 	private static boolean inPouch(Holdings holdings, Rune rune)
 	{
 		return holdings.getRunePouch().getOrDefault(rune.getItemId(), 0) > 0;
+	}
+
+	private static String pouchNote(Holdings holdings, IntFunction<String> itemName)
+	{
+		if (holdings.getRunePouch().isEmpty())
+		{
+			return "Holds the runes for this run";
+		}
+		final List<String> held = new ArrayList<>();
+		holdings.getRunePouch().forEach((id, n) -> held.add(n + " " + itemName.apply(id).toLowerCase()));
+		return "Holds " + String.join(", ", held);
 	}
 
 	private static int covers(Set<Rune> runes, Map<Rune, Integer> shortfall)

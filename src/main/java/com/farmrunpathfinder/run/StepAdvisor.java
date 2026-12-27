@@ -77,6 +77,7 @@ public final class StepAdvisor
 		final String gardener = patch.getGardenerName() != null ? patch.getGardenerName() : "the gardener";
 		final String what = live.getCrop() != null ? live.getCrop().getDisplayName().toLowerCase() : "plant";
 		final boolean tree = patch.getType().isHealthChecked();
+		final boolean cactus = patch.getType() == PatchType.CACTUS;
 
 		switch (live.getState())
 		{
@@ -95,9 +96,15 @@ public final class StepAdvisor
 				return new Advice(Action.DONE, "Done");
 			case CHECK_HEALTH:
 				return new Advice(Action.CHECK_HEALTH, "Check the health of the " + (live.getCrop() != null
-					? what + " tree" : patch.getType().getDisplayName().toLowerCase()) + " (replanting: "
+					? what + (tree ? " tree" : "") : patch.getType().getDisplayName().toLowerCase()) + " (replanting: "
 					+ goal.getPlantName() + ")");
 			case HARVESTABLE:
+				if (cactus)
+				{
+					return live.getStage() > 0
+						? new Advice(Action.PICK, "Pick the " + what + " (" + live.getStage() + " left)")
+						: new Advice(Action.CLEAR_DEAD, "Clear the " + what + " with your spade");
+				}
 				// Herbs, allotments, flowers and hops are picked, then replanted
 				if (!tree)
 				{
@@ -109,17 +116,25 @@ public final class StepAdvisor
 						+ (patch.getType() == PatchType.CELASTRUS ? " bark (" : " fruit (")
 						+ live.getStage() + " left)");
 				}
+				if (patch.getType() == PatchType.REDWOOD)
+				{
+					return new Advice(Action.DONE, "The redwood is grown");
+				}
 				return clearTree(goal, gardener);
 			case STUMP:
 				return goal.isPayToClear()
 					? new Advice(Action.PAY_TO_CLEAR, "Ask " + gardener + " to remove the stump (200 coins)")
 					: new Advice(Action.DIG_STUMP, "Dig up the stump with your spade");
 			case DEAD:
+				if (patch.getType() == PatchType.REDWOOD)
+				{
+					return new Advice(Action.PAY_TO_CLEAR, "Ask " + gardener + " to clear the dead redwood (2,000 coins)");
+				}
 				return new Advice(Action.CLEAR_DEAD, "Clear the dead " + what + (tree ? " tree" : "") + " (spade)");
 			case DISEASED:
-				return tree
-					? new Advice(Action.PRUNE, "Prune the diseased " + what + " tree with secateurs")
-					: new Advice(Action.CURE, "Cure the diseased " + what + " with plant cure, or clear it");
+				return patch.getType().isCured()
+					? new Advice(Action.CURE, "Cure the diseased " + what + " with plant cure, or clear it")
+					: new Advice(Action.PRUNE, "Prune the diseased " + what + " tree with secateurs");
 			case WEEDS:
 				return new Advice(Action.RAKE, "Rake the patch");
 			case EMPTY:
@@ -149,6 +164,7 @@ public final class StepAdvisor
 	{
 		final List<String> steps = new ArrayList<>();
 		final boolean tree = patch.getType().isHealthChecked();
+		final boolean cactus = patch.getType() == PatchType.CACTUS;
 		boolean replant = true;
 		if (live == null)
 		{
@@ -165,13 +181,28 @@ public final class StepAdvisor
 					break;
 				case CHECK_HEALTH:
 					steps.add("check health of " + what);
-					if (tree)
+					if (cactus)
+					{
+						steps.add("pick");
+						steps.add("clear");
+					}
+					else if (tree && patch.getType() != PatchType.REDWOOD)
 					{
 						steps.add("clear");
 					}
 					break;
 				case HARVESTABLE:
-					if (patch.getType().harvestsBeforeClear())
+					if (patch.getType() == PatchType.REDWOOD)
+					{
+						steps.add("grown");
+						replant = false;
+					}
+					else if (cactus)
+					{
+						steps.add((live.getStage() > 0 ? "pick " : "") + what);
+						steps.add("clear");
+					}
+					else if (patch.getType().harvestsBeforeClear())
 					{
 						steps.add((live.getStage() > 0 ? "pick " : "") + what);
 						steps.add("clear");
@@ -188,7 +219,7 @@ public final class StepAdvisor
 					steps.add("clear dead " + what);
 					break;
 				case DISEASED:
-					steps.add((tree ? "prune " : "cure or clear ") + what);
+					steps.add((patch.getType().isCured() ? "cure or clear " : "prune ") + what);
 					break;
 				case WEEDS:
 					steps.add("rake");

@@ -335,6 +335,9 @@ class SettingsPage extends SetupPanel
 		s.addContent(checkBox("Growing vine highlights", c.vineHighlights(), true,
 			"A vine that grows, flowers and wilts round the spell to cast and the bank's Farm run button. Untick for a "
 				+ "plain outline.", on -> guidance.set("vineHighlights", on)));
+		s.addContent(checkBox("Patch timers overlay", c.patchTimersOverlay(), true,
+			"Show ticked patches and their timers on screen, the same list as Patch timers in the sidebar",
+			on -> guidance.set("patchTimersOverlay", on)));
 		s.addContent(checkBox("Lines (Shortest Path)", c.shortestPathLines(), true,
 			"If the Shortest Path plugin is installed, it draws the way for every step, by the teleport or ride the step "
 				+ "says. Your own Shortest Path settings come back when the step changes.",

@@ -44,6 +44,12 @@ public final class PatchPredictor
 			tickMinutes = patch.getType() == PatchType.CALQUAT ? 20 : Crop.FRUIT_REGROW_MINUTES;
 			stages = FRUIT_STAGES;
 		}
+		else if (state == PatchState.HARVESTABLE && patch.getType() == PatchType.CACTUS && crop != null
+			&& stage > 0)
+		{
+			tickMinutes = crop.getRegrowMinutes();
+			stages = crop.getHarvestLives();
+		}
 
 		if (leagues)
 		{
@@ -63,7 +69,7 @@ public final class PatchPredictor
 
 			if (state == PatchState.GROWING && stage == stages - 1)
 			{
-				state = patch.getType().isHealthChecked() ? PatchState.CHECK_HEALTH : PatchState.HARVESTABLE;
+				state = patch.getType().needsHealthCheck() ? PatchState.CHECK_HEALTH : PatchState.HARVESTABLE;
 			}
 		}
 
@@ -95,7 +101,7 @@ public final class PatchPredictor
 						return true;
 					case HARVESTABLE:
 						// Trees only reach HARVESTABLE through the player's check-health.
-						return !type.isHealthChecked();
+						return !type.needsHealthCheck();
 					default:
 						return false;
 				}

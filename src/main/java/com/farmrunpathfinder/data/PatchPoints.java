@@ -72,11 +72,19 @@ public final class PatchPoints
 		set(new WorldPoint(1687, 2972, 0), Patch.LOCUS_OASIS_HARDWOOD);
 		set(new WorldPoint(2796, 3101, 0), Patch.TAI_BWO_WANNAI_CALQUAT);
 		set(new WorldPoint(1367, 3032, 0), Patch.KASTORI_CALQUAT);
+		set(new WorldPoint(3129, 2406, 0), Patch.GREAT_CONCH_CALQUAT);
 		// Cache object origins (30500 / 30501), plane 1 underwater
 		set(new WorldPoint(3733, 10273, 1), Patch.FOSSIL_ISLAND_SEAWEED_NORTH);
 		set(new WorldPoint(3733, 10267, 1), Patch.FOSSIL_ISLAND_SEAWEED_SOUTH);
 		// Cache object tile (farm-run-autopilot atlas)
 		set(new WorldPoint(1244, 3750, 0), Patch.FARMING_GUILD_CELASTRUS);
+		set(new WorldPoint(1235, 3755, 0), Patch.FARMING_GUILD_REDWOOD);
+		// Cache object tiles (farm-run-autopilot atlas); a few tiles off is fine until logged in game
+		set(new WorldPoint(3086, 3354, 0), Patch.DRAYNOR_MANOR_BELLADONNA);
+		set(new WorldPoint(1450, 3354, 0), Patch.AUBURNVALE_BELLADONNA);
+		set(new WorldPoint(3451, 3472, 0), Patch.CANIFIS_MUSHROOM);
+		set(new WorldPoint(3315, 3202, 0), Patch.AL_KHARID_CACTUS);
+		set(new WorldPoint(1264, 3747, 0), Patch.FARMING_GUILD_CACTUS);
 	}
 
 	private static void set(WorldPoint point, Patch... patches)

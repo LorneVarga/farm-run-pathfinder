@@ -291,6 +291,8 @@ public class RunConfig
 		map.put(PatchType.CALQUAT, Protection.PAY_GARDENER);
 		map.put(PatchType.SEAWEED, Protection.PAY_GARDENER);
 		map.put(PatchType.CELASTRUS, Protection.PAY_GARDENER);
+		map.put(PatchType.REDWOOD, Protection.PAY_GARDENER);
+		map.put(PatchType.CACTUS, Protection.PAY_GARDENER);
 		return map;
 	}
 
@@ -307,6 +309,10 @@ public class RunConfig
 		map.put(PatchType.CALQUAT, Compost.NONE);
 		map.put(PatchType.SEAWEED, Compost.ULTRACOMPOST);
 		map.put(PatchType.CELASTRUS, Compost.ULTRACOMPOST);
+		map.put(PatchType.REDWOOD, Compost.NONE);
+		map.put(PatchType.BELLADONNA, Compost.ULTRACOMPOST);
+		map.put(PatchType.MUSHROOM, Compost.ULTRACOMPOST);
+		map.put(PatchType.CACTUS, Compost.ULTRACOMPOST);
 		return map;
 	}
 

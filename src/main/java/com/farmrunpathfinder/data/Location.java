@@ -43,7 +43,12 @@ public enum Location
 	FOSSIL_ISLAND("Fossil Island"),
 	FOSSIL_ISLAND_UNDERWATER("Fossil Island (underwater)"),
 	LOCUS_OASIS("Locus Oasis"),
-	TAI_BWO_WANNAI("Tai Bwo Wannai");
+	TAI_BWO_WANNAI("Tai Bwo Wannai"),
+	GREAT_CONCH("Great Conch"),
+	DRAYNOR_MANOR("Draynor Manor"),
+	AUBURNVALE("Auburnvale"),
+	CANIFIS("Canifis"),
+	AL_KHARID("Al Kharid");
 
 	private final String displayName;
 

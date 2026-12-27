@@ -66,6 +66,17 @@ public class BankGuideTest
 	}
 
 	@Test
+	public void runePouchStaysWhenTheRunUsesRunes()
+	{
+		final SupplyPlan next = part(new SupplyLine(SupplyLine.Group.RUNES, "Law rune", 5, 0, 0,
+			Collections.emptyMap(), null, 1, false, null, new int[]{ItemID.LAWRUNE}, true));
+		final Holdings now = holdings(items(ItemID.BH_RUNE_POUCH, 1, ItemID.SPADE, 1), items());
+		final java.util.Set<Integer> deposit = BankGuide.toDeposit(next, now, id -> id);
+		assertFalse(deposit.contains(ItemID.BH_RUNE_POUCH));
+		assertTrue(deposit.contains(ItemID.SPADE));
+	}
+
+	@Test
 	public void wearsTeleportItemsAndTheOutfitOnlyOnceCarried()
 	{
 		final SupplyPlan part = part(travel("Ring of wealth", true, ItemID.RING_OF_WEALTH_5),

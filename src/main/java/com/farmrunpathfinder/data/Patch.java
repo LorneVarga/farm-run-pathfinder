@@ -317,6 +317,8 @@ public enum Patch
 		NpcID.FARMING_GARDENER_CALQUAT, "Imiago"),
 	KASTORI_CALQUAT(Location.KASTORI, PatchType.CALQUAT, 5423, regions(5167, 5424), VarbitID.FARMING_TRANSMIT_A,
 		NpcID.FARMING_GARDENER_CALQUAT_2, "Tziuhtla", Requirement.quest(Quest.CHILDREN_OF_THE_SUN)),
+	GREAT_CONCH_CALQUAT(Location.GREAT_CONCH, PatchType.CALQUAT, 12581, greatConchRegions(), VarbitID.FARMING_TRANSMIT_C,
+		NpcID.FARMING_GARDENER_CALQUAT_3, "Guppa", Requirement.questStarted(Quest.TROUBLED_TORTUGANS)),
 
 	// Underwater off Fossil Island (RuneLite FarmingWorld): Mernia protects each patch
 	FOSSIL_ISLAND_SEAWEED_NORTH("north", Location.FOSSIL_ISLAND_UNDERWATER, PatchType.SEAWEED, 15008, regions(),
@@ -327,7 +329,25 @@ public enum Patch
 	// Farming Guild advanced tier (RuneLite FarmingWorld): Taylor takes 8 potato cacti
 	FARMING_GUILD_CELASTRUS(Location.FARMING_GUILD, PatchType.CELASTRUS, 4922, farmingGuildRegions(),
 		VarbitID.FARMING_TRANSMIT_L, NpcID.FARMING_GARDENER_FARMGUILD_CELASTRUS, "Taylor",
-		Requirement.skill(Skill.FARMING, 85));
+		Requirement.skill(Skill.FARMING, 85)),
+
+	// Farming Guild advanced tier (RuneLite FarmingWorld): Alexandra takes 6 dragonfruit; 90 Farming to plant
+	FARMING_GUILD_REDWOOD(Location.FARMING_GUILD, PatchType.REDWOOD, 4922, farmingGuildRegions(),
+		VarbitID.FARMING_TRANSMIT_I, NpcID.FARMING_GARDENER_FARMGUILD_REDWOOD, "Alexandra",
+		Requirement.skill(Skill.FARMING, 90)),
+
+	// Belladonna, mushroom and cactus (RuneLite FarmingWorld). No gardener on belladonna or mushroom.
+	DRAYNOR_MANOR_BELLADONNA(Location.DRAYNOR_MANOR, PatchType.BELLADONNA, 12340, regions(),
+		VarbitID.FARMING_TRANSMIT_A),
+	AUBURNVALE_BELLADONNA(Location.AUBURNVALE, PatchType.BELLADONNA, 5427, regions(5428, 5684),
+		VarbitID.FARMING_TRANSMIT_B, Requirement.quest(Quest.CHILDREN_OF_THE_SUN)),
+	CANIFIS_MUSHROOM(Location.CANIFIS, PatchType.MUSHROOM, 13622, regions(13878), VarbitID.FARMING_TRANSMIT_A,
+		Requirement.quest(Quest.PRIEST_IN_PERIL)),
+	AL_KHARID_CACTUS(Location.AL_KHARID, PatchType.CACTUS, 13106, regions(13362, 13105), VarbitID.FARMING_TRANSMIT_A,
+		NpcID.FARMING_GARDENER_CACTUS, "Ayesha"),
+	FARMING_GUILD_CACTUS(Location.FARMING_GUILD, PatchType.CACTUS, 4922, farmingGuildRegions(),
+		VarbitID.FARMING_TRANSMIT_F, NpcID.FARMING_GARDENER_FARMGUILD_T1, "Alan",
+		Requirement.skill(Skill.FARMING, 45));
 
 	private final Location location;
 	private final PatchType type;
@@ -476,5 +496,11 @@ public enum Patch
 	private static int[] farmingGuildRegions()
 	{
 		return new int[]{5177, 5178, 5179, 4921, 4923, 4665, 4666, 4667};
+	}
+
+	/** The Great Conch island around The Summer Shore (RuneLite FarmingWorld). */
+	private static int[] greatConchRegions()
+	{
+		return new int[]{12325, 12326, 12327, 12580, 12582, 12583, 12836, 12837, 12838, 12839, 13092, 13093, 13194};
 	}
 }

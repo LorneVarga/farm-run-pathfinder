@@ -2,7 +2,6 @@ package com.farmrunpathfinder.ui;
 
 import com.farmrunpathfinder.access.AccessChecker;
 import com.farmrunpathfinder.access.AccessSnapshot;
-import com.farmrunpathfinder.data.Crop;
 import com.farmrunpathfinder.data.Location;
 import com.farmrunpathfinder.data.Patch;
 import com.farmrunpathfinder.data.PatchType;
@@ -13,17 +12,15 @@ import com.farmrunpathfinder.route.RouteStop;
 import com.farmrunpathfinder.route.RunOverrides;
 import com.farmrunpathfinder.route.RunPlan;
 import com.farmrunpathfinder.route.RunSelection;
-import com.farmrunpathfinder.route.RunSelector;
 import com.farmrunpathfinder.route.TypeOverride;
 import com.farmrunpathfinder.run.GuidanceOverlay;
 import com.farmrunpathfinder.run.RunView;
 import com.farmrunpathfinder.settings.RouteMode;
 import com.farmrunpathfinder.settings.RunConfig;
 import com.farmrunpathfinder.settings.SettingsStore;
-import com.farmrunpathfinder.supply.FlowerProtection;
 import com.farmrunpathfinder.supply.SupplyPlan;
-import com.farmrunpathfinder.tracking.PatchPrediction;
 import com.farmrunpathfinder.tracking.PatchStatusText;
+import com.farmrunpathfinder.tracking.PatchTimers;
 import com.farmrunpathfinder.tracking.PatchTracker;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -36,12 +33,9 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
@@ -56,7 +50,6 @@ import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
 import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
-import net.runelite.api.Skill;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
@@ -77,7 +70,7 @@ class RunPanel extends JPanel
 	private static final Color IN_STORAGE = new Color(0xE8, 0xC5, 0x3A);
 	/** Run type labels short enough for three across the sidebar, in {@link PatchType} order. */
 	static final String[] SHORT_TYPE_NAMES = {"Trees", "Fruit", "Herbs", "Allotments", "Flowers", "Hops", "Hardwood",
-		"Calquat", "Seaweed", "Celastrus"};
+		"Calquat", "Seaweed", "Celastrus", "Redwood", "Belladonna", "Mushroom", "Cactus"};
 	/** Shown in the preset picker when the settings no longer match any preset. */
 	private static final String EDITED_PRESET = "Custom (changed)";
 
@@ -407,59 +400,12 @@ class RunPanel extends JPanel
 		final RunConfig config = settings.editRunConfig();
 		final AccessSnapshot access = accessChecker.getSnapshot();
 		final long now = Instant.now().getEpochSecond();
-		boolean any = false;
-		for (PatchType type : PatchType.values())
+		final List<PatchTimers.Group> groups = PatchTimers.groups(config, access, patchTracker::predict, now);
+		for (PatchTimers.Group group : groups)
 		{
-			if (!config.getEnabledTypes().contains(type))
-			{
-				continue;
-			}
-			final List<Patch> patches = new ArrayList<>();
-			final Map<Patch, PatchPrediction> predictions = new EnumMap<>(Patch.class);
-			for (Patch patch : Patch.values())
-			{
-				if (patch.getType() == type && config.isPatchSelected(patch) && access.missingFor(patch).isEmpty())
-				{
-					patches.add(patch);
-					predictions.put(patch, patchTracker.predict(patch));
-				}
-			}
-			if (patches.isEmpty())
-			{
-				continue;
-			}
-			// A flower kept for protecting allotments is due only when it needs replacing (docs/plans/crop-types.md)
-			final int farming = access.isKnown() ? access.level(Skill.FARMING) : 99;
-			final Crop allotmentCrop = config.cropFor(PatchType.ALLOTMENT, farming);
-			final Set<Patch> protecting = EnumSet.noneOf(Patch.class);
-			final Set<Patch> duePatches = EnumSet.noneOf(Patch.class);
-			for (Patch patch : patches)
-			{
-				final boolean keeps = FlowerProtection.isProtecting(patch, config, access);
-				if (keeps)
-				{
-					protecting.add(patch);
-				}
-				if (keeps ? FlowerProtection.isDue(predictions.get(patch), allotmentCrop)
-					: RunSelector.isDue(predictions.get(patch)))
-				{
-					duePatches.add(patch);
-				}
-			}
-			// Due patches first, then by when they'll be ready
-			patches.sort(Comparator.comparingLong(p -> duePatches.contains(p) || predictions.get(p) == null
-				? Long.MIN_VALUE : predictions.get(p).getDoneAt()));
-			int due = 0;
-			for (Patch patch : patches)
-			{
-				if (duePatches.contains(patch))
-				{
-					due++;
-				}
-			}
-			final String key = "Patch timers: " + type.name();
+			final String key = "Patch timers: " + group.getType().name();
 			final boolean open = settings.isSectionOpen(key);
-			panel.add(timerGroupHeader(type.getPluralName(), due + " of " + patches.size() + " due", open, () ->
+			panel.add(timerGroupHeader(group.getTitle(), group.getDue() + " of " + group.getTotal() + " due", open, () ->
 			{
 				settings.setSectionOpen(key, !open);
 				fillPatchTimers(panel);
@@ -468,10 +414,9 @@ class RunPanel extends JPanel
 			{
 				final Card rows = new Card(null);
 				rows.setLayout(new BoxLayout(rows, BoxLayout.Y_AXIS));
-				for (Patch patch : patches)
+				for (PatchTimers.Row row : group.getRows())
 				{
-					rows.add(patchTimer(patch, predictions.get(patch), now, duePatches.contains(patch),
-						protecting.contains(patch)));
+					rows.add(patchTimer(row));
 				}
 				final JPanel wrapper = fullWidth();
 				wrapper.setBackground(ColorScheme.DARK_GRAY_COLOR);
@@ -479,9 +424,8 @@ class RunPanel extends JPanel
 				wrapper.add(rows, BorderLayout.CENTER);
 				panel.add(left(wrapper));
 			}
-			any = true;
 		}
-		if (!any)
+		if (groups.isEmpty())
 		{
 			panel.add(note("No patches selected"));
 		}
@@ -496,52 +440,26 @@ class RunPanel extends JPanel
 	}
 
 	/**
-	 * A shorter name for the timers only (elzerma), so it fits beside the state: each list is one patch type, so
-	 * "Falador" is the herb patch there and "Falador Park" the tree.
-	 */
-	private static String timerName(Location location)
-	{
-		switch (location)
-		{
-			case FALADOR_FARM:
-				return "Falador";
-			case ARDOUGNE_FARM:
-				return "Ardougne";
-			case CIVITAS_ILLA_FORTIS:
-				return "Civitas";
-			default:
-				return location.getDisplayName();
-		}
-	}
-
-	/**
 	 * One patch on one line: where on the left, its state on the right (green when due); crop and all on hover. A flower
 	 * kept for protecting allotments that doesn't need replacing says so.
 	 */
-	private static JComponent patchTimer(Patch patch, PatchPrediction prediction, long now, boolean due,
-		boolean protecting)
+	private static JComponent patchTimer(PatchTimers.Row timer)
 	{
-		final String described = protecting && !due && prediction != null && prediction.getCrop() != null
-			? prediction.getCrop().getDisplayName() + " - protecting the allotments" : PatchStatusText.describe(prediction, now);
-		// "Maple - check health": the state on the line, the whole thing in the tooltip
-		final int dash = described.indexOf(" - ");
-		final String state = dash >= 0 ? described.substring(dash + 3) : described;
 		final JPanel row = new JPanel(new BorderLayout(8, 0));
 		row.setOpaque(false);
 		row.setBorder(new EmptyBorder(1, 0, 1, 0));
 		// One line, never wrapped (elzerma); a name too long for what's left ends in "..." and is whole on hover
-		final String part = patch.getPartInitials();
-		final JLabel name = new JLabel(timerName(patch.getLocation()) + (part.isEmpty() ? "" : " " + part));
+		final JLabel name = new JLabel(timer.getName());
 		name.setForeground(Color.WHITE);
 		name.setFont(FontManager.getRunescapeSmallFont());
 		name.setVerticalAlignment(JLabel.TOP);
-		final JLabel status = new JLabel(state);
-		status.setForeground(due ? CARRIED : Color.WHITE);
+		final JLabel status = new JLabel(timer.getState());
+		status.setForeground(timer.isDue() ? CARRIED : Color.WHITE);
 		status.setFont(FontManager.getRunescapeSmallFont());
 		status.setVerticalAlignment(JLabel.TOP);
 		row.add(name, BorderLayout.CENTER);
 		row.add(status, BorderLayout.EAST);
-		row.setToolTipText(patch.getPlaceName() + ": " + described);
+		row.setToolTipText(timer.getPatch().getPlaceName() + ": " + timer.getDescribed());
 		row.setAlignmentX(LEFT_ALIGNMENT);
 		return row;
 	}

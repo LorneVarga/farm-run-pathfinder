@@ -20,6 +20,9 @@ import net.runelite.api.gameval.ItemID;
 @Getter
 public enum TravelItem
 {
+	RING_OF_DUELING("Ring of dueling",
+		ItemID.RING_OF_DUELING_1, ItemID.RING_OF_DUELING_2, ItemID.RING_OF_DUELING_3, ItemID.RING_OF_DUELING_4,
+		ItemID.RING_OF_DUELING_5, ItemID.RING_OF_DUELING_6, ItemID.RING_OF_DUELING_7, ItemID.RING_OF_DUELING_8),
 	RING_OF_WEALTH("Ring of wealth",
 		ItemID.RING_OF_WEALTH_1, ItemID.RING_OF_WEALTH_2, ItemID.RING_OF_WEALTH_3, ItemID.RING_OF_WEALTH_4,
 		ItemID.RING_OF_WEALTH_5, ItemID.RING_OF_WEALTH_I1, ItemID.RING_OF_WEALTH_I2, ItemID.RING_OF_WEALTH_I3,
@@ -130,6 +133,7 @@ public enum TravelItem
 	{
 		switch (this)
 		{
+			case RING_OF_DUELING:
 			case RING_OF_WEALTH:
 			case SLAYER_RING:
 			case EXPLORERS_RING:

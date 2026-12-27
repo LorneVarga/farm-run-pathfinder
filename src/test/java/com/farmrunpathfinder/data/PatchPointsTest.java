@@ -17,8 +17,10 @@ public class PatchPointsTest
 		{
 			for (Patch b : Patch.values())
 			{
-				// Bounds keep some apart: the game sends the Catherby allotments' varbits only away from the fruit tree
+				// Bounds keep some apart: the game sends the Catherby allotments' varbits only away from the fruit tree.
+				// A varbit is only sent with the region, so patches that never share a loaded scene are left alone.
 				if (a.ordinal() < b.ordinal() && a.getVarbitId() == b.getVarbitId()
+					&& sharesRegion(a, b)
 					&& a.isInBounds(PatchPoints.of(b)) && b.isInBounds(PatchPoints.of(a)))
 				{
 					final int distance = PatchPoints.of(a).distanceTo2D(PatchPoints.of(b));
@@ -26,6 +28,38 @@ public class PatchPointsTest
 				}
 			}
 		}
+	}
+
+	private static boolean sharesRegion(Patch a, Patch b)
+	{
+		if (covers(a, b.getRegionId()) || covers(b, a.getRegionId()))
+		{
+			return true;
+		}
+		for (int region : a.getExtraRegionIds())
+		{
+			if (covers(b, region))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean covers(Patch patch, int region)
+	{
+		if (patch.getRegionId() == region)
+		{
+			return true;
+		}
+		for (int extra : patch.getExtraRegionIds())
+		{
+			if (extra == region)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@Test

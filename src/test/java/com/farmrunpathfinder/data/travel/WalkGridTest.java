@@ -38,6 +38,12 @@ public class WalkGridTest
 	}
 
 	@Test
+	public void draynorManorTeleportIsAWalkFromTheBelladonnaPatch()
+	{
+		assertNotNull(WalkGrid.tiles(Location.DRAYNOR_MANOR, new WorldPoint(3109, 3351, 0)));
+	}
+
+	@Test
 	public void theGrandExchangeIsAWalkFromVarrock()
 	{
 		final Integer tiles = WalkGrid.tiles(Location.VARROCK, new WorldPoint(3164, 3489, 0));
