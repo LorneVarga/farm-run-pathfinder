@@ -33,6 +33,7 @@ public final class StepAdvisor
 		COMPOST,
 		PLANT,
 		PAY,
+		KILL,
 		DONE
 	}
 
@@ -99,6 +100,10 @@ public final class StepAdvisor
 					? what + (tree ? " tree" : "") : patch.getType().getDisplayName().toLowerCase()) + " (replanting: "
 					+ goal.getPlantName() + ")");
 			case HARVESTABLE:
+				if (patch.getType() == PatchType.HESPORI)
+				{
+					return new Advice(Action.KILL, "Kill the Hespori");
+				}
 				if (cactus)
 				{
 					return live.getStage() > 0
@@ -118,7 +123,7 @@ public final class StepAdvisor
 				}
 				if (patch.getType() == PatchType.REDWOOD)
 				{
-					return new Advice(Action.DONE, "The redwood is grown");
+					return new Advice(Action.PAY_TO_CLEAR, "Ask " + gardener + " to clear the redwood (2,000 coins)");
 				}
 				return clearTree(goal, gardener);
 			case STUMP:
@@ -186,16 +191,16 @@ public final class StepAdvisor
 						steps.add("pick");
 						steps.add("clear");
 					}
-					else if (tree && patch.getType() != PatchType.REDWOOD)
+					else if (tree)
 					{
 						steps.add("clear");
 					}
 					break;
 				case HARVESTABLE:
-					if (patch.getType() == PatchType.REDWOOD)
+					if (patch.getType() == PatchType.HESPORI)
 					{
-						steps.add("grown");
-						replant = false;
+						steps.add("kill the Hespori");
+						steps.add("harvest");
 					}
 					else if (cactus)
 					{

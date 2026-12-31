@@ -19,9 +19,9 @@ import org.junit.Test;
 public class PatchDataTest
 {
 	@Test
-	public void catalogueHas70Patches()
+	public void catalogueHas72Patches()
 	{
-		assertEquals(70, Patch.values().length);
+		assertEquals(72, Patch.values().length);
 		assertEquals(7, countOfType(PatchType.TREE));
 		assertEquals(7, countOfType(PatchType.FRUIT_TREE));
 		assertEquals(10, countOfType(PatchType.HERB));
@@ -38,6 +38,8 @@ public class PatchDataTest
 		assertEquals(2, countOfType(PatchType.BELLADONNA));
 		assertEquals(1, countOfType(PatchType.MUSHROOM));
 		assertEquals(2, countOfType(PatchType.CACTUS));
+		assertEquals(1, countOfType(PatchType.HESPORI));
+		assertEquals(1, countOfType(PatchType.ANIMA));
 	}
 
 	@Test
@@ -56,8 +58,8 @@ public class PatchDataTest
 		final List<Integer> transmit = Arrays.asList(VarbitID.FARMING_TRANSMIT_A, VarbitID.FARMING_TRANSMIT_B,
 			VarbitID.FARMING_TRANSMIT_C, VarbitID.FARMING_TRANSMIT_D, VarbitID.FARMING_TRANSMIT_E, VarbitID.FARMING_TRANSMIT_F,
 			VarbitID.FARMING_TRANSMIT_G,
-			VarbitID.FARMING_TRANSMIT_H, VarbitID.FARMING_TRANSMIT_I, VarbitID.FARMING_TRANSMIT_K,
-			VarbitID.FARMING_TRANSMIT_L);
+			VarbitID.FARMING_TRANSMIT_H, VarbitID.FARMING_TRANSMIT_I, VarbitID.FARMING_TRANSMIT_J,
+			VarbitID.FARMING_TRANSMIT_K, VarbitID.FARMING_TRANSMIT_L, VarbitID.FARMING_TRANSMIT_M);
 		for (Patch patch : Patch.values())
 		{
 			assertTrue(patch.name(), transmit.contains(patch.getVarbitId()));
@@ -145,10 +147,18 @@ public class PatchDataTest
 	public void farmingGuildPatches()
 	{
 		assertEquals(9, Location.FARMING_GUILD.getPatches().size());
+		assertEquals(2, Location.HESPORI.getPatches().size());
 		for (Patch patch : Location.FARMING_GUILD.getPatches())
 		{
 			assertEquals(4922, patch.getRegionId());
 		}
+		assertEquals(5021, Patch.FARMING_GUILD_HESPORI.getRegionId());
+		assertEquals(Location.HESPORI, Patch.FARMING_GUILD_HESPORI.getLocation());
+		assertEquals(Location.HESPORI, Patch.FARMING_GUILD_ANIMA.getLocation());
+		assertEquals(65, Patch.FARMING_GUILD_HESPORI.getRequirements().get(0).getLevel());
+		assertEquals(76, Patch.FARMING_GUILD_ANIMA.getRequirements().get(0).getLevel());
+		assertEquals(VarbitID.FARMING_TRANSMIT_J, Patch.FARMING_GUILD_HESPORI.getVarbitId());
+		assertEquals(VarbitID.FARMING_TRANSMIT_M, Patch.FARMING_GUILD_ANIMA.getVarbitId());
 		assertEquals(85, Patch.FARMING_GUILD_FRUIT_TREE.getRequirements().get(0).getLevel());
 		assertEquals(85, Patch.FARMING_GUILD_CELASTRUS.getRequirements().get(0).getLevel());
 		assertEquals("Taylor", Patch.FARMING_GUILD_CELASTRUS.getGardenerName());

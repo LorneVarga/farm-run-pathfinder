@@ -29,6 +29,8 @@ public class PohSetup
 	private PohAltar altar;
 	private boolean fairyRing;
 	private boolean spiritTree;
+	/** Mounted digsite pendant in the portal nexus: unlimited Fossil Island teleports. */
+	private boolean mountedDigsitePendant;
 	/** Epoch seconds of the last automatic detection, 0 if never. */
 	private long lastDetected;
 

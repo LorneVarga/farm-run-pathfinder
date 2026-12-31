@@ -85,6 +85,9 @@ public final class PatchPoints
 		set(new WorldPoint(3451, 3472, 0), Patch.CANIFIS_MUSHROOM);
 		set(new WorldPoint(3315, 3202, 0), Patch.AL_KHARID_CACTUS);
 		set(new WorldPoint(1264, 3747, 0), Patch.FARMING_GUILD_CACTUS);
+		// Wiki anima map; cave interior tile (UNVERIFIED in game)
+		set(new WorldPoint(1247, 10087, 0), Patch.FARMING_GUILD_HESPORI);
+		set(new WorldPoint(1232, 3723, 0), Patch.FARMING_GUILD_ANIMA);
 	}
 
 	private static void set(WorldPoint point, Patch... patches)

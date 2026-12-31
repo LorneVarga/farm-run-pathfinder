@@ -72,7 +72,7 @@ class AccountPage extends SetupPanel
 		final PohSetup poh = account.getPoh();
 		final CollapsibleSection s = section("My house");
 		s.addContent(checkBox("Detect furniture when I enter my house (beta)", account.isAutoDetectHouse(), true,
-			"Fills in the jewellery box, pool, altar, fairy ring and spirit tree below from your house. Beta: it skips "
+			"Fills in the jewellery box, pool, altar, fairy ring, spirit tree and mounted digsite pendant below from your house. Beta: it skips "
 				+ "other players' houses by how you got in, which can't be fully checked yet; if it gets your house wrong, "
 				+ "please report it.",
 			on -> saveAccount(() -> account.setAutoDetectHouse(on), false)));
@@ -142,6 +142,9 @@ class AccountPage extends SetupPanel
 			on -> saveAccount(() -> poh.setFairyRing(on), false)));
 		s.addContent(checkBox("Spirit tree", poh.isSpiritTree(), true, null,
 			on -> saveAccount(() -> poh.setSpiritTree(on), false)));
+		s.addContent(checkBox("Mounted digsite pendant", poh.isMountedDigsitePendant(), true,
+			"Unlimited Fossil Island teleports from the portal nexus",
+			on -> saveAccount(() -> poh.setMountedDigsitePendant(on), false)));
 
 		s.addContent(subheader("Portal nexus destinations"));
 		for (PortalNexus.Destination destination : PortalNexus.Destination.values())
@@ -215,7 +218,7 @@ class AccountPage extends SetupPanel
 	private JComponent storageSection(RunConfig config)
 	{
 		final CollapsibleSection s = section("Storage sources");
-		s.help("Bank, inventory, equipment and the tool leprechaun are always counted.");
+		s.help("Bank, inventory, equipment, potion storage and the tool leprechaun are always counted.");
 		s.addContent(checkBox("Group storage (GIM)", config.isUseGroupStorage(), true, null,
 			on -> saveRun(() -> config.setUseGroupStorage(on))));
 		s.addContent(checkBox("Seed vault", config.isUseSeedVault(), true, null,

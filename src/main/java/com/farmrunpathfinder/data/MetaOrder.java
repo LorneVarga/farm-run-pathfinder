@@ -83,6 +83,12 @@ public final class MetaOrder
 	private static final List<Location> CACTUS = Collections.unmodifiableList(
 		Arrays.asList(Location.AL_KHARID, Location.FARMING_GUILD));
 
+	private static final List<Location> HESPORI = Collections.unmodifiableList(
+		Collections.singletonList(Location.HESPORI));
+
+	private static final List<Location> ANIMA = Collections.unmodifiableList(
+		Collections.singletonList(Location.HESPORI));
+
 	private MetaOrder()
 	{
 	}
@@ -139,6 +145,10 @@ public final class MetaOrder
 				return MUSHROOM;
 			case CACTUS:
 				return CACTUS;
+			case HESPORI:
+				return HESPORI;
+			case ANIMA:
+				return ANIMA;
 			default:
 				throw new IllegalArgumentException("No meta order for " + type);
 		}

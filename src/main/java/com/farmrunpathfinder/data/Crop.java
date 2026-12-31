@@ -97,7 +97,11 @@ public enum Crop
 	BELLADONNA(PatchType.BELLADONNA, "Belladonna", 63, ItemID.BELLADONNA_SEED, 80, 5, NONE, 0),
 	MUSHROOM(PatchType.MUSHROOM, "Mushroom", 53, ItemID.MUSHROOM_SEED, 40, 7, NONE, 0),
 	CACTUS(PatchType.CACTUS, "Cactus", 55, ItemID.CACTUS_SEED, 80, 8, ItemID.CADAVABERRIES, 6),
-	POTATO_CACTUS(PatchType.CACTUS, "Potato cactus", 64, ItemID.POTATO_CACTUS_SEED, 10, 8, ItemID.SNAPE_GRASS, 8);
+	POTATO_CACTUS(PatchType.CACTUS, "Potato cactus", 64, ItemID.POTATO_CACTUS_SEED, 10, 8, ItemID.SNAPE_GRASS, 8),
+	HESPORI(PatchType.HESPORI, "Hespori", 65, ItemID.HESPORI_SEED, 640, 4, NONE, 0),
+	ATTAS(PatchType.ANIMA, "Attas", 76, ItemID.ATTAS_SEED, 640, 9, NONE, 0),
+	KRONOS(PatchType.ANIMA, "Kronos", 76, ItemID.KRONOS_SEED, 640, 9, NONE, 0),
+	IASOR(PatchType.ANIMA, "Iasor", 76, ItemID.IASOR_SEED, 640, 9, NONE, 0);
 
 	/**
 	 * Minutes for one fruit to regrow on a grown fruit tree. RuneLite uses 45; the wiki says 40

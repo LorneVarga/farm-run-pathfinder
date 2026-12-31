@@ -13,7 +13,8 @@ import lombok.Value;
 
 /**
  * Everything the player has, by where it is (SPEC 11). Item IDs are canonical: noted items are counted
- * as their unnoted item. Immutable; built on the client thread, read anywhere.
+ * as their unnoted item. Bank placeholders are empty and are not counted. Immutable; built on the
+ * client thread, read anywhere.
  */
 @Value
 public class Holdings
@@ -25,7 +26,8 @@ public class Holdings
 		BANK("bank"),
 		LEPRECHAUN("leprechaun"),
 		GROUP_STORAGE("group storage"),
-		SEED_VAULT("seed vault (Farming Guild)");
+		SEED_VAULT("seed vault (Farming Guild)"),
+		POTION_STORAGE("potion storage");
 
 		private final String label;
 

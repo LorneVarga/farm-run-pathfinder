@@ -19,6 +19,8 @@ public class CropDataTest
 		assertEquals(1, countOfType(PatchType.BELLADONNA));
 		assertEquals(1, countOfType(PatchType.MUSHROOM));
 		assertEquals(2, countOfType(PatchType.CACTUS));
+		assertEquals(1, countOfType(PatchType.HESPORI));
+		assertEquals(3, countOfType(PatchType.ANIMA));
 	}
 
 	@Test
@@ -52,7 +54,8 @@ public class CropDataTest
 			{
 				if (crop.getType() == type)
 				{
-					assertTrue(crop.name() + " out of level order", crop.getFarmingLevel() > previous);
+					assertTrue(crop.name() + " out of level order", crop.getFarmingLevel() >= previous
+						&& (crop.getType() == PatchType.ANIMA || crop.getFarmingLevel() > previous));
 					previous = crop.getFarmingLevel();
 				}
 			}

@@ -125,7 +125,10 @@ public enum TravelItem
 		CAPE,
 		HANDS,
 		SHIELD,
-		WEAPON
+		WEAPON,
+		BODY,
+		LEGS,
+		FEET
 	}
 
 	/** The equipment slot it's worn in, or null if it can't be worn. */

@@ -28,6 +28,7 @@ import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.game.ItemManager;
@@ -35,8 +36,8 @@ import net.runelite.client.game.ItemManager;
 /**
  * Keeps {@link Holdings} up to date (SPEC 11, 14). Inventory, equipment, rune pouch and leprechaun are
  * read live; the bank, group storage and seed vault are cached per account when their windows open,
- * because the game only sends them then. All methods except {@link #getHoldings()} run on the client
- * thread.
+ * because the game only sends them then. Potion storage is read from its varps. All methods except
+ * {@link #getHoldings()} run on the client thread.
  */
 @Slf4j
 @Singleton
@@ -79,6 +80,7 @@ public class HoldingsTracker
 			}
 		}
 		WATCHED_VARBITS.add(VarbitID.FARMING_BLOCKWEEDS);
+		WATCHED_VARBITS.add(VarbitID.MM_POTION_STORAGE_UNLOCKED);
 		WATCHED_VARBITS.add(VarbitID.FARMING_TOOLS_BOTTOMLESS_BUCKET_TYPE);
 		WATCHED_VARBITS.add(VarbitID.FARMING_TOOLS_BOTTOMLESS_BUCKET_QUANTITY);
 		WATCHED_VARBITS.addAll(DailyLimits.usedTodayVarbits().values());
@@ -174,6 +176,14 @@ public class HoldingsTracker
 		}
 	}
 
+	public void onVarpChanged(int varpId)
+	{
+		if (varpId >= VarPlayerID.POTIONSTORE_BASE_VAR_1 && varpId <= VarPlayerID.POTIONSTORE_HAEMOSTATIC_POULTICE)
+		{
+			dirty = true;
+		}
+	}
+
 	/**
 	 * Rebuilds the holdings if anything changed. Call once per game tick.
 	 *
@@ -198,6 +208,7 @@ public class HoldingsTracker
 			items.put(Holdings.Source.BANK, bank);
 		}
 		items.put(Holdings.Source.LEPRECHAUN, readLeprechaun());
+		items.put(Holdings.Source.POTION_STORAGE, PotionStore.read(client));
 		if (config.isUseGroupStorage() && groupStorage != null)
 		{
 			items.put(Holdings.Source.GROUP_STORAGE, groupStorage);
@@ -238,9 +249,9 @@ public class HoldingsTracker
 		}
 		for (Item item : container.getItems())
 		{
-			if (item.getId() >= 0 && item.getQuantity() > 0)
+			if (item.getId() >= 0 && item.getQuantity() > 0
+				&& itemManager.getItemComposition(item.getId()).getPlaceholderTemplateId() == -1)
 			{
-				// Noted items and placeholders count as the real item.
 				counts.merge(itemManager.canonicalize(item.getId()), item.getQuantity(), Integer::sum);
 			}
 		}

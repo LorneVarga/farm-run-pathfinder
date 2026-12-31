@@ -49,6 +49,7 @@ public final class PatchTimers
 		String title;
 		int due;
 		int total;
+		String compact;
 		List<Row> rows;
 	}
 
@@ -114,9 +115,32 @@ public final class PatchTimers
 				rows.add(new Row(patch, prediction, timerName(patch), described, state, isDue, keeps));
 			}
 			groups.add(new Group(type, type.getPluralName(), due, patches.size(),
-				Collections.unmodifiableList(rows)));
+				compact(due, patches.size(), rows, now), Collections.unmodifiableList(rows)));
 		}
 		return Collections.unmodifiableList(groups);
+	}
+
+	static String compact(int due, int total, List<Row> rows, long now)
+	{
+		if (due > 0)
+		{
+			return due == total ? "due" : due + " due";
+		}
+		long soonest = Long.MAX_VALUE;
+		String fallback = "";
+		for (Row row : rows)
+		{
+			final PatchPrediction prediction = row.getPrediction();
+			if (prediction != null && prediction.getDoneAt() > now)
+			{
+				soonest = Math.min(soonest, prediction.getDoneAt());
+			}
+			if (fallback.isEmpty())
+			{
+				fallback = row.getState();
+			}
+		}
+		return soonest == Long.MAX_VALUE ? fallback : PatchStatusText.duration(soonest - now);
 	}
 
 	static String timerName(Patch patch)

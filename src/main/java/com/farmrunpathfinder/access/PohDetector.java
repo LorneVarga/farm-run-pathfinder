@@ -57,6 +57,7 @@ public class PohDetector
 	private PohAltar foundAltar;
 	private boolean foundFairyRing;
 	private boolean foundSpiritTree;
+	private boolean foundMountedDigsite;
 
 	@Inject
 	PohDetector(Client client, SettingsStore settings, AccessChecker accessChecker)
@@ -172,7 +173,8 @@ public class PohDetector
 		final boolean fairyRing = objectId == ObjectID.POH_FAIRY_RING || objectId == ObjectID.POH_SPIRIT_RING;
 		final boolean spiritTree = objectId == ObjectID.POH_SPIRIT_TREE || objectId == ObjectID.POH_SPIRIT_RING;
 		final PohAltar altar = altarFor(objectId);
-		if (box == null && pool == null && altar == null && !fairyRing && !spiritTree)
+		final boolean mountedDigsite = mountedDigsitePendant(objectId);
+		if (box == null && pool == null && altar == null && !fairyRing && !spiritTree && !mountedDigsite)
 		{
 			return;
 		}
@@ -192,6 +194,7 @@ public class PohDetector
 		}
 		foundFairyRing |= fairyRing;
 		foundSpiritTree |= spiritTree;
+		foundMountedDigsite |= mountedDigsite;
 	}
 
 	/** Save what the house that just loaded had. Call every game tick. */
@@ -207,9 +210,10 @@ public class PohDetector
 		final PohAltar altar = foundAltar;
 		final boolean fairyRing = foundFairyRing;
 		final boolean spiritTree = foundSpiritTree;
+		final boolean mountedDigsite = foundMountedDigsite;
 		clearFound();
 		// Settings are only changed on the Swing thread.
-		SwingUtilities.invokeLater(() -> apply(box, pool, altar, fairyRing, spiritTree));
+		SwingUtilities.invokeLater(() -> apply(box, pool, altar, fairyRing, spiritTree, mountedDigsite));
 	}
 
 	/** Forget anything found but not yet saved, and that the player was in a house. */
@@ -233,6 +237,7 @@ public class PohDetector
 		foundAltar = null;
 		foundFairyRing = false;
 		foundSpiritTree = false;
+		foundMountedDigsite = false;
 	}
 
 	/**
@@ -246,10 +251,12 @@ public class PohDetector
 		poh.setAltar(null);
 		poh.setFairyRing(false);
 		poh.setSpiritTree(false);
+		poh.setMountedDigsitePendant(false);
 		poh.setLastDetected(0);
 	}
 
-	private void apply(JewelleryBoxTier box, PoolTier pool, PohAltar altar, boolean fairyRing, boolean spiritTree)
+	private void apply(JewelleryBoxTier box, PoolTier pool, PohAltar altar, boolean fairyRing, boolean spiritTree,
+		boolean mountedDigsite)
 	{
 		final PohSetup poh = settings.editAccount().getPoh();
 		boolean changed = false;
@@ -279,18 +286,38 @@ public class PohDetector
 			poh.setSpiritTree(true);
 			changed = true;
 		}
+		if (mountedDigsite && !poh.isMountedDigsitePendant())
+		{
+			poh.setMountedDigsitePendant(true);
+			changed = true;
+		}
 
 		poh.setLastDetected(Instant.now().getEpochSecond());
 		if (changed)
 		{
-			log.debug("Detected POH furniture: box={} pool={} altar={} fairyRing={} spiritTree={}", box, pool, altar, fairyRing,
-				spiritTree);
+			log.debug("Detected POH furniture: box={} pool={} altar={} fairyRing={} spiritTree={} mountedDigsite={}",
+				box, pool, altar, fairyRing, spiritTree, mountedDigsite);
 		}
 		// Always save so "last detected" updates; refresh the tab only when something new was found.
 		settings.saveAccount(changed);
 		if (changed)
 		{
 			accessChecker.requestRefresh();
+		}
+	}
+
+	static boolean mountedDigsitePendant(int objectId)
+	{
+		// gameval ObjectID1 is package-private; wiki IDs 33416-33418 and 33420
+		switch (objectId)
+		{
+			case 33416:
+			case 33417:
+			case 33418:
+			case 33420:
+				return true;
+			default:
+				return false;
 		}
 	}
 

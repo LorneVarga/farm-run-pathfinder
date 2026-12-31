@@ -21,8 +21,7 @@ public class PatchTimersOverlay extends OverlayPanel
 {
 	private static final Color DUE = new Color(0x4C, 0xC1, 0x52);
 	private static final Color HEADER = Color.WHITE;
-	private static final Color DUE_COUNT = new Color(0xFF, 0x98, 0x1F);
-	private static final Dimension SIZE = new Dimension(210, 0);
+	private static final Dimension SIZE = new Dimension(150, 0);
 
 	private final FarmRunPathfinderConfig config;
 	private final SettingsStore settings;
@@ -61,19 +60,10 @@ public class PatchTimersOverlay extends OverlayPanel
 		{
 			panelComponent.getChildren().add(LineComponent.builder()
 				.left(group.getTitle())
-				.right(group.getDue() + " of " + group.getTotal() + " due")
+				.right(group.getCompact())
 				.leftColor(HEADER)
-				.rightColor(group.getDue() > 0 ? DUE : DUE_COUNT)
+				.rightColor(group.getDue() > 0 ? DUE : Color.WHITE)
 				.build());
-			for (PatchTimers.Row row : group.getRows())
-			{
-				panelComponent.getChildren().add(LineComponent.builder()
-					.left(row.getName())
-					.right(row.getState())
-					.leftColor(Color.WHITE)
-					.rightColor(row.isDue() ? DUE : Color.WHITE)
-					.build());
-			}
 		}
 		return super.render(graphics);
 	}

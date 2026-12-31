@@ -180,14 +180,14 @@ public class RunSessionTest
 		assertEquals(8, PatchGuide.expectedHarvest(Patch.CATHERBY_HERB, StepAdvisor.Action.PICK, null));
 		assertEquals(0, PatchGuide.expectedHarvest(Patch.CATHERBY_HERB, StepAdvisor.Action.PLANT, null));
 		assertEquals(0, PatchGuide.expectedHarvest(Patch.TAVERLEY_TREE, StepAdvisor.Action.CHECK_HEALTH, null));
-		assertEquals(6, PatchGuide.expectedHarvest(Patch.CANIFIS_MUSHROOM, StepAdvisor.Action.PICK, null));
+		assertEquals(3, PatchGuide.expectedHarvest(Patch.CANIFIS_MUSHROOM, StepAdvisor.Action.PICK, null));
 		final PatchPrediction mushrooms = new PatchPrediction(Patch.CANIFIS_MUSHROOM, Crop.MUSHROOM,
 			PatchState.HARVESTABLE, 5, 7, 0, 0, 0, PatchPrediction.Source.THIS_PLUGIN);
 		assertEquals(1, PatchGuide.expectedHarvest(Patch.CANIFIS_MUSHROOM, StepAdvisor.Action.PICK, mushrooms));
 		assertEquals(0, PatchGuide.expectedHarvest(Patch.DRAYNOR_MANOR_BELLADONNA, StepAdvisor.Action.PICK, null));
 		final PatchPrediction cactus = new PatchPrediction(Patch.AL_KHARID_CACTUS, Crop.CACTUS,
 			PatchState.HARVESTABLE, 3, 4, 0, 0, 0, PatchPrediction.Source.THIS_PLUGIN);
-		assertEquals(0, PatchGuide.expectedHarvest(Patch.AL_KHARID_CACTUS, StepAdvisor.Action.PICK, cactus));
+		assertEquals(6, PatchGuide.expectedHarvest(Patch.AL_KHARID_CACTUS, StepAdvisor.Action.PICK, cactus));
 		final PatchPrediction potato = new PatchPrediction(Patch.AL_KHARID_CACTUS, Crop.POTATO_CACTUS,
 			PatchState.HARVESTABLE, 3, 7, 0, 0, 0, PatchPrediction.Source.THIS_PLUGIN);
 		assertEquals(3, PatchGuide.expectedHarvest(Patch.AL_KHARID_CACTUS, StepAdvisor.Action.PICK, potato));

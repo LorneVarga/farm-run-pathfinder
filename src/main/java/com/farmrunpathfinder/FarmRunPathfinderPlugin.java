@@ -436,6 +436,7 @@ public class FarmRunPathfinderPlugin extends Plugin
 	public void onVarbitChanged(VarbitChanged event)
 	{
 		holdingsTracker.onVarbitChanged(event.getVarbitId());
+		holdingsTracker.onVarpChanged(event.getVarpId());
 		accessChecker.onVarbitChanged(event.getVarbitId());
 		if (bottomlessBucket.onVarbitChanged(event.getVarbitId()))
 		{

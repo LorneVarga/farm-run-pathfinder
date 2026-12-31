@@ -97,15 +97,19 @@ public class StepAdvisorTest
 	}
 
 	@Test
-	public void grownRedwoodIsLeftStanding()
+	public void grownRedwoodIsClearedThenReplanted()
 	{
 		final Patch p = Patch.FARMING_GUILD_REDWOOD;
 		final StepAdvisor.PatchGoal goal = new StepAdvisor.PatchGoal(p, Crop.REDWOOD, "Redwood sapling",
 			Compost.NONE, true, "6 x Dragonfruit (noted is fine)", false, false, false, true);
 		assertEquals(StepAdvisor.Action.CHECK_HEALTH,
 			action(goal, live(p, Crop.REDWOOD, PatchState.CHECK_HEALTH, 10)));
-		assertEquals(StepAdvisor.Action.DONE, action(goal, live(p, Crop.REDWOOD, PatchState.HARVESTABLE, 0)));
+		assertEquals("Ask Alexandra to clear the redwood (2,000 coins)",
+			StepAdvisor.advise(goal, live(p, Crop.REDWOOD, PatchState.HARVESTABLE, 0)).getText());
 		assertEquals(StepAdvisor.Action.PAY_TO_CLEAR, action(goal, live(p, Crop.REDWOOD, PatchState.DEAD, 1)));
+		assertEquals(StepAdvisor.Action.PLANT, action(goal, live(p, null, PatchState.EMPTY, 0)));
+		assertEquals("Redwood: check health of redwood, clear and plant redwood",
+			StepAdvisor.objectives(p, live(p, Crop.REDWOOD, PatchState.CHECK_HEALTH, 10), Crop.REDWOOD));
 	}
 
 	@Test

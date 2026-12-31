@@ -16,6 +16,8 @@ public enum Departure
 	POH_NEXUS(true, null),
 	/** Teleport to House, then the jewellery box. */
 	POH_JEWELLERY_BOX(true, null),
+	/** Teleport to House, then the mounted digsite pendant. */
+	POH_DIGSITE(true, null),
 	/** Teleport to House, then the house fairy ring. */
 	POH_FAIRY_RING(true, null),
 	/** Teleport to House, then the house spirit tree. */
@@ -29,6 +31,8 @@ public enum Departure
 	TREE_HOUSE_NEXUS(false, null, true),
 	/** Into the house by a spirit tree, then the jewellery box. */
 	TREE_HOUSE_JEWELLERY_BOX(false, null, true),
+	/** Into the house by a spirit tree, then the mounted digsite pendant. */
+	TREE_HOUSE_DIGSITE(false, null, true),
 	/** Into the house by a spirit tree, then the house fairy ring. */
 	TREE_HOUSE_FAIRY_RING(false, null, true),
 	/** Walk to the fairy ring by the stop just finished. */

@@ -47,6 +47,10 @@ public final class PatchStatusText
 				{
 					return "Something else ready";
 				}
+				if (type == PatchType.HESPORI)
+				{
+					return crop + " - ready to fight";
+				}
 				if (type == PatchType.CACTUS)
 				{
 					final int left = p.getStage();
@@ -71,7 +75,7 @@ public final class PatchStatusText
 						? count + " (full in " + duration(p.getDoneAt() - now) + ")"
 						: count;
 				}
-				return type == PatchType.REDWOOD ? crop + " - grown" : crop + " - grown, ready to clear";
+				return crop + " - grown, ready to clear";
 			case STUMP:
 				return crop + " - stump";
 			case DISEASED:

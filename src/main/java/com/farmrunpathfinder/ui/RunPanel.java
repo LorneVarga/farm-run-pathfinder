@@ -70,7 +70,7 @@ class RunPanel extends JPanel
 	private static final Color IN_STORAGE = new Color(0xE8, 0xC5, 0x3A);
 	/** Run type labels short enough for three across the sidebar, in {@link PatchType} order. */
 	static final String[] SHORT_TYPE_NAMES = {"Trees", "Fruit", "Herbs", "Allotments", "Flowers", "Hops", "Hardwood",
-		"Calquat", "Seaweed", "Celastrus", "Redwood", "Belladonna", "Mushroom", "Cactus"};
+		"Calquat", "Seaweed", "Celastrus", "Redwood", "Belladonna", "Mushroom", "Cactus", "Hespori", "Anima"};
 	/** Shown in the preset picker when the settings no longer match any preset. */
 	private static final String EDITED_PRESET = "Custom (changed)";
 
@@ -390,10 +390,7 @@ class RunPanel extends JPanel
 
 	}
 
-	/**
-	 * Every usable, selected patch of each ticked type, soonest ready first: one line each (name, then its state),
-	 * under a heading per type that opens and closes and stays that way (elzerma: 22 two-line cards was too long).
-	 */
+	/** One line per ticked type: due, or the soonest remaining time. */
 	private void fillPatchTimers(JPanel panel)
 	{
 		panel.removeAll();
@@ -403,27 +400,7 @@ class RunPanel extends JPanel
 		final List<PatchTimers.Group> groups = PatchTimers.groups(config, access, patchTracker::predict, now);
 		for (PatchTimers.Group group : groups)
 		{
-			final String key = "Patch timers: " + group.getType().name();
-			final boolean open = settings.isSectionOpen(key);
-			panel.add(timerGroupHeader(group.getTitle(), group.getDue() + " of " + group.getTotal() + " due", open, () ->
-			{
-				settings.setSectionOpen(key, !open);
-				fillPatchTimers(panel);
-			}));
-			if (open)
-			{
-				final Card rows = new Card(null);
-				rows.setLayout(new BoxLayout(rows, BoxLayout.Y_AXIS));
-				for (PatchTimers.Row row : group.getRows())
-				{
-					rows.add(patchTimer(row));
-				}
-				final JPanel wrapper = fullWidth();
-				wrapper.setBackground(ColorScheme.DARK_GRAY_COLOR);
-				wrapper.setBorder(new EmptyBorder(0, 0, 3, 0));
-				wrapper.add(rows, BorderLayout.CENTER);
-				panel.add(left(wrapper));
-			}
+			panel.add(patchTimer(group));
 		}
 		if (groups.isEmpty())
 		{
@@ -433,33 +410,19 @@ class RunPanel extends JPanel
 		panel.repaint();
 	}
 
-	/** A patch type's heading in the timers: a card with a chevron, the type and how many are due. */
-	private static JComponent timerGroupHeader(String title, String summary, boolean open, Runnable toggle)
-	{
-		return Card.groupHeader(title, summary, open, toggle);
-	}
-
-	/**
-	 * One patch on one line: where on the left, its state on the right (green when due); crop and all on hover. A flower
-	 * kept for protecting allotments that doesn't need replacing says so.
-	 */
-	private static JComponent patchTimer(PatchTimers.Row timer)
+	private static JComponent patchTimer(PatchTimers.Group group)
 	{
 		final JPanel row = new JPanel(new BorderLayout(8, 0));
 		row.setOpaque(false);
 		row.setBorder(new EmptyBorder(1, 0, 1, 0));
-		// One line, never wrapped (elzerma); a name too long for what's left ends in "..." and is whole on hover
-		final JLabel name = new JLabel(timer.getName());
+		final JLabel name = new JLabel(group.getTitle());
 		name.setForeground(Color.WHITE);
 		name.setFont(FontManager.getRunescapeSmallFont());
-		name.setVerticalAlignment(JLabel.TOP);
-		final JLabel status = new JLabel(timer.getState());
-		status.setForeground(timer.isDue() ? CARRIED : Color.WHITE);
+		final JLabel status = new JLabel(group.getCompact());
+		status.setForeground(group.getDue() > 0 ? CARRIED : Color.WHITE);
 		status.setFont(FontManager.getRunescapeSmallFont());
-		status.setVerticalAlignment(JLabel.TOP);
 		row.add(name, BorderLayout.CENTER);
 		row.add(status, BorderLayout.EAST);
-		row.setToolTipText(timer.getPatch().getPlaceName() + ": " + timer.getDescribed());
 		row.setAlignmentX(LEFT_ALIGNMENT);
 		return row;
 	}

@@ -2,6 +2,7 @@ package com.farmrunpathfinder.data.travel;
 
 import static com.farmrunpathfinder.data.PatchType.ALLOTMENT;
 import static com.farmrunpathfinder.data.PatchType.BELLADONNA;
+import static com.farmrunpathfinder.data.PatchType.ANIMA;
 import static com.farmrunpathfinder.data.PatchType.CACTUS;
 import static com.farmrunpathfinder.data.PatchType.CALQUAT;
 import static com.farmrunpathfinder.data.PatchType.CELASTRUS;
@@ -9,6 +10,7 @@ import static com.farmrunpathfinder.data.PatchType.FLOWER;
 import static com.farmrunpathfinder.data.PatchType.FRUIT_TREE;
 import static com.farmrunpathfinder.data.PatchType.HARDWOOD;
 import static com.farmrunpathfinder.data.PatchType.HERB;
+import static com.farmrunpathfinder.data.PatchType.HESPORI;
 import static com.farmrunpathfinder.data.PatchType.HOPS;
 import static com.farmrunpathfinder.data.PatchType.MUSHROOM;
 import static com.farmrunpathfinder.data.PatchType.REDWOOD;
@@ -96,10 +98,10 @@ public enum TravelMethod
 
 	// Farming Guild (tree, herb, fruit tree)
 	FARMING_CAPE(item(Location.FARMING_GUILD, "Farming cape", TravelKind.CAPE, TravelItem.FARMING_CAPE)
-		.primaryFor(TREE, FRUIT_TREE, HERB, ALLOTMENT, FLOWER, CELASTRUS, REDWOOD, CACTUS)),
+		.primaryFor(TREE, FRUIT_TREE, HERB, ALLOTMENT, FLOWER, CELASTRUS, REDWOOD, CACTUS, HESPORI, ANIMA)),
 	SKILLS_NECKLACE_FARMING_GUILD(item(Location.FARMING_GUILD, "Skills necklace (Farming Guild)",
 		TravelKind.JEWELLERY, TravelItem.SKILLS_NECKLACE).jewelleryBox(JewelleryBoxTier.FANCY)
-		.primaryFor(TREE, FRUIT_TREE, HERB, ALLOTMENT, FLOWER, CELASTRUS, REDWOOD, CACTUS).note("Lands inside the guild with 45 Farming")),
+		.primaryFor(TREE, FRUIT_TREE, HERB, ALLOTMENT, FLOWER, CELASTRUS, REDWOOD, CACTUS, HESPORI, ANIMA).note("Lands inside the guild with 45 Farming")),
 	MAX_CAPE_FARMING_GUILD(item(Location.FARMING_GUILD, "Max cape (Farming Guild)",
 		TravelKind.CAPE, TravelItem.MAX_CAPE)),
 	SPIRIT_TREE_FARMING_GUILD(spiritTree(Location.FARMING_GUILD, "Spirit tree (Farming Guild)")
@@ -282,13 +284,13 @@ public enum TravelMethod
 
 	// Fossil Island (hardwoods): the pendant lands upstairs in the House on the Hill
 	DIGSITE_PENDANT_FOSSIL_ISLAND(item(Location.FOSSIL_ISLAND, "Digsite pendant (Fossil Island)",
-		TravelKind.JEWELLERY, TravelItem.DIGSITE_PENDANT).primaryFor(HARDWOOD)
+		TravelKind.JEWELLERY, TravelItem.DIGSITE_PENDANT).mountedDigsite().primaryFor(HARDWOOD)
 		.then(JourneyStep.way("Leave the House on the Hill and head west to the hardwood trees, or take its magic mushtree to "
 			+ "Mushroom Meadow", "down the hill"))),
 
 	// Underwater seaweed: bank island north of Fossil Island, then Dive
 	DIGSITE_PENDANT_UNDERWATER(item(Location.FOSSIL_ISLAND_UNDERWATER, "Digsite pendant (Fossil Island)",
-		TravelKind.JEWELLERY, TravelItem.DIGSITE_PENDANT).primaryFor(SEAWEED)
+		TravelKind.JEWELLERY, TravelItem.DIGSITE_PENDANT).mountedDigsite().primaryFor(SEAWEED)
 		// Lands upstairs; the first ride's tile marks the teleport before the patches load
 		.then(JourneyStep.exit("Leave the House on the Hill", "out of the House on the Hill",
 				new WorldPoint(3763, 3869, 1)),
@@ -306,6 +308,9 @@ public enum TravelMethod
 	// Tai Bwo Wannai (calquat); it's also a walk from Brimhaven
 	TAI_BWO_WANNAI_TELEPORT(item(Location.TAI_BWO_WANNAI, "Tai bwo wannai teleport scroll",
 		TravelKind.TABLET, TravelItem.TAI_BWO_WANNAI_SCROLL).primaryFor(CALQUAT)),
+	HOUSE_PORTAL_TAI_BWO(housePortal(Location.TAI_BWO_WANNAI, HousePortal.BRIMHAVEN).then(JourneyStep.LEAVE_HOUSE)),
+	CONSTRUCTION_CAPE_TAI_BWO(item(Location.TAI_BWO_WANNAI, "Construction cape or max cape (Brimhaven)",
+		TravelKind.CAPE, TravelItem.CONSTRUCTION_CAPE)),
 	FAIRY_RING_CKR(fairyRing(Location.TAI_BWO_WANNAI, "CKR")),
 	GLORY_TAI_BWO_WANNAI(item(Location.TAI_BWO_WANNAI, "Amulet of glory (Karamja)",
 		TravelKind.JEWELLERY, TravelItem.AMULET_OF_GLORY).jewelleryBox(JewelleryBoxTier.ORNATE)),
@@ -383,6 +388,8 @@ public enum TravelMethod
 	private final PortalNexus.Destination nexus;
 	/** The same teleport from a POH jewellery box of at least this tier, or null. */
 	private final JewelleryBoxTier jewelleryBox;
+	/** The same teleport from a mounted digsite pendant in the portal nexus. */
+	private final boolean mountedDigsite;
 
 	TravelMethod(Def def)
 	{
@@ -407,6 +414,7 @@ public enum TravelMethod
 		this.primaryFor = Collections.unmodifiableSet(def.primaryFor);
 		this.nexus = def.nexus;
 		this.jewelleryBox = def.jewelleryBox;
+		this.mountedDigsite = def.mountedDigsite;
 	}
 
 	public boolean isPrimaryFor(PatchType type)
@@ -484,6 +492,7 @@ public enum TravelMethod
 		private final Set<PatchType> primaryFor = EnumSet.noneOf(PatchType.class);
 		private PortalNexus.Destination nexus;
 		private JewelleryBoxTier jewelleryBox;
+		private boolean mountedDigsite;
 
 		private Def(Location destination, String displayName, TravelKind kind)
 		{
@@ -531,6 +540,12 @@ public enum TravelMethod
 		Def jewelleryBox(JewelleryBoxTier tier)
 		{
 			jewelleryBox = tier;
+			return this;
+		}
+
+		Def mountedDigsite()
+		{
+			mountedDigsite = true;
 			return this;
 		}
 	}

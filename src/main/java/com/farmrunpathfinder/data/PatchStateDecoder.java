@@ -32,6 +32,37 @@ public final class PatchStateDecoder
 		TABLES.put(PatchType.BELLADONNA, belladonnaTable());
 		TABLES.put(PatchType.MUSHROOM, mushroomTable());
 		TABLES.put(PatchType.CACTUS, cactusTable());
+		TABLES.put(PatchType.HESPORI, hesporiTable());
+		TABLES.put(PatchType.ANIMA, animaTable());
+	}
+
+	/** RuneLite's HESPORI. Values 7-8 are both harvestable: the grown plant, then after the fight. */
+	private static DecodedPatch[] hesporiTable()
+	{
+		final Table t = new Table();
+		t.weedsBeingRaked(0, 3);
+		t.counting(4, 6, Crop.HESPORI, PatchState.GROWING, 4);
+		t.counting(7, 8, Crop.HESPORI, PatchState.HARVESTABLE, 7);
+		t.overgrown(9, 255);
+		return t.values;
+	}
+
+	/**
+	 * RuneLite's ANIMA. The last value of each crop is the dead plant (RuneLite still calls it growing).
+	 */
+	private static DecodedPatch[] animaTable()
+	{
+		final Table t = new Table();
+		t.weedsBeingRaked(0, 3);
+		t.overgrown(4, 7);
+		t.counting(8, 15, Crop.ATTAS, PatchState.GROWING, 8);
+		t.single(16, Crop.ATTAS, PatchState.DEAD, 8);
+		t.counting(17, 24, Crop.IASOR, PatchState.GROWING, 17);
+		t.single(25, Crop.IASOR, PatchState.DEAD, 8);
+		t.counting(26, 33, Crop.KRONOS, PatchState.GROWING, 26);
+		t.single(34, Crop.KRONOS, PatchState.DEAD, 8);
+		t.overgrown(35, 255);
+		return t.values;
 	}
 
 	/** RuneLite's BELLADONNA. */

@@ -33,6 +33,8 @@ public class Route
 	/** The run starts at this place: it's the first stop, or the first leg sets off from it. */
 	public boolean setsOffFrom(Location location)
 	{
-		return startsFrom == location || !stops.isEmpty() && stops.get(0).getLocation() == location;
+		return startsFrom == location || startsFrom != null && startsFrom.travelHub() == location.travelHub()
+			|| !stops.isEmpty() && (stops.get(0).getLocation() == location
+				|| location.atFarmingGuild() && stops.get(0).getLocation().atFarmingGuild());
 	}
 }

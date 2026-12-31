@@ -69,7 +69,7 @@ public class HardwoodCalquatTest
 	}
 
 	@Test
-	public void redwoodIsCheckedThenLeftGrown()
+	public void redwoodIsCheckedThenGrown()
 	{
 		decodes(PatchType.REDWOOD, 8, Crop.REDWOOD, PatchState.GROWING, 0);
 		decodes(PatchType.REDWOOD, 37, Crop.REDWOOD, PatchState.CHECK_HEALTH, 10);

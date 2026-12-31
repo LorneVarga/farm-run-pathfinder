@@ -187,7 +187,7 @@ class TravelPage extends SetupPanel
 			choices.add(Choice.of(null, auto != null ? "Auto (best): " + auto : "Auto (best)"));
 			for (TravelMethod method : TravelMethod.values())
 			{
-				if (method.getDestination() == location)
+				if (method.getDestination() == location.travelHub())
 				{
 					for (Departure how : waysToUse(method))
 					{
@@ -289,6 +289,10 @@ class TravelPage extends SetupPanel
 		{
 			ways.add(Departure.POH_JEWELLERY_BOX);
 		}
+		if (method.isMountedDigsite())
+		{
+			ways.add(Departure.POH_DIGSITE);
+		}
 		if (method.getKind() == TravelKind.FAIRY_RING)
 		{
 			ways.add(Departure.POH_FAIRY_RING);
@@ -327,6 +331,9 @@ class TravelPage extends SetupPanel
 				break;
 			case POH_JEWELLERY_BOX:
 				inHouse = poh.getJewelleryBox() != null && poh.getJewelleryBox().includes(method.getJewelleryBox());
+				break;
+			case POH_DIGSITE:
+				inHouse = poh.isMountedDigsitePendant();
 				break;
 			case POH_FAIRY_RING:
 				inHouse = poh.isFairyRing();

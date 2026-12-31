@@ -93,6 +93,8 @@ public class AccessSnapshotTest
 		assertEquals("Needs 90 Farming", AccessSnapshot.describe(s.missingFor(Patch.FARMING_GUILD_REDWOOD)));
 		assertTrue(s.missingFor(Patch.FARMING_GUILD_CACTUS).isEmpty());
 		assertEquals("Needs 45 Farming", AccessSnapshot.describe(snapshot(44, 50, null).missingFor(Patch.FARMING_GUILD_CACTUS)));
+		assertTrue(s.missingFor(Patch.FARMING_GUILD_HESPORI).isEmpty());
+		assertEquals("Needs 76 Farming", AccessSnapshot.describe(s.missingFor(Patch.FARMING_GUILD_ANIMA)));
 		assertEquals("Needs Troubled Tortugans started", AccessSnapshot.describe(s.missingFor(Patch.GREAT_CONCH_CALQUAT)));
 		assertTrue(s.missingFor(Patch.PORT_PHASMATYS_HERB).isEmpty());
 		assertTrue(s.missingFor(Patch.LLETYA_FRUIT_TREE).isEmpty());

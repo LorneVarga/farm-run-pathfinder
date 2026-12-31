@@ -137,6 +137,8 @@ public class RunSession
 	private boolean vaultStep;
 	/** The time for the leg to the current stop has been saved. */
 	private boolean legRecorded;
+	/** The player teleported during this leg, even if the plan said to walk. */
+	private boolean legTeleported;
 	private long legStartedAt;
 	private final List<RunTimings.Leg> legs = new ArrayList<>();
 	private long finishedAt;
@@ -258,6 +260,7 @@ public class RunSession
 		stage = RunView.State.RUNNING;
 		startedAt = now;
 		legStartedAt = now;
+		legTeleported = false;
 		log.debug("Run timer started");
 		evaluate();
 	}
@@ -563,7 +566,7 @@ public class RunSession
 			navigator.markArrived(System.currentTimeMillis());
 			legRecorded = true;
 		}
-		if (stop.getLocation() == Location.FARMING_GUILD)
+		if (stop.getLocation().atFarmingGuild())
 		{
 			vaultChecked = true;
 		}
@@ -593,7 +596,7 @@ public class RunSession
 			return;
 		}
 		log.debug("Stop unticked: {}", location.getDisplayName());
-		if (location == Location.FARMING_GUILD)
+		if (location.atFarmingGuild())
 		{
 			vaultChecked = false;
 		}
@@ -791,7 +794,7 @@ public class RunSession
 	{
 		for (RouteStop stop : stops)
 		{
-			if (stop.getLocation() == Location.FARMING_GUILD)
+			if (stop.getLocation().atFarmingGuild())
 			{
 				return true;
 			}
@@ -894,6 +897,10 @@ public class RunSession
 			lastLocation = location;
 			startClock(System.currentTimeMillis());
 			return;
+		}
+		if (stage == RunView.State.RUNNING && isTeleport(lastLocation, location))
+		{
+			legTeleported = true;
 		}
 		lastLocation = location;
 		evaluate();
@@ -1002,7 +1009,7 @@ public class RunSession
 			// The patches are followed first, even while the seed vault reminder shows, so planting is still seen and the
 			// run can finish (elzerma: the reminder stayed up after planting and the run never stopped)
 			instruction = patches.nextStep(stop, here);
-			final String vault = instruction != null && stop.getLocation() == Location.FARMING_GUILD && !vaultChecked
+			final String vault = instruction != null && stop.getLocation().atFarmingGuild() && !vaultChecked
 				? fromSeedVault() : null;
 			if (vault != null)
 			{
@@ -1048,6 +1055,7 @@ public class RunSession
 					declinedExtra = false;
 				}
 				legStartedAt = now;
+				legTeleported = false;
 			}
 			log.debug("Stop done: {}", stop.getLocation().getDisplayName());
 			stopIndex++;
@@ -1066,6 +1074,7 @@ public class RunSession
 			seaweedBankDone = false;
 			seaweedBank = null;
 			legStartedAt = now;
+			legTeleported = false;
 		}
 
 		if (stopIndex >= stops.size())
@@ -1144,13 +1153,48 @@ public class RunSession
 		final String from = first ? null : plan.bankAfter(stopIndex - 1) != null ? "BANK"
 			: plan.getRoute().getStops().get(stopIndex - 1).getLocation().name();
 		final double seconds = (now - legStartedAt) / 1000.0;
-		legs.add(new RunTimings.Leg(stop.getLocation().name(),
-			first || stop.getMethod() == null ? null : stop.getMethod().name(),
-			first ? "START" : stop.getDeparture().name(), seconds, now, from));
+		String method = first || stop.getMethod() == null ? null : stop.getMethod().name();
+		String departure = first ? "START" : stop.getDeparture().name();
+		if (!first && stop.getDeparture() == Departure.WALK && legTeleported)
+		{
+			final TravelMethod cape = houseCapeTo(stop.getLocation());
+			if (cape != null && hasHouseCape())
+			{
+				method = cape.name();
+				departure = Departure.DIRECT.name();
+			}
+			else
+			{
+				log.debug("Leg not timed: {} planned as a walk but a teleport was used",
+					stop.getLocation().getDisplayName());
+				return;
+			}
+		}
+		legs.add(new RunTimings.Leg(stop.getLocation().name(), method, departure, seconds, now, from));
 		// One per stop, for comparing estimates with real times
 		log.debug("Leg timed: {} from {} by {}: {} s (estimate {} s{})", stop.getLocation().getDisplayName(),
-			first ? "the start" : from, stop.describeTravel(), Math.round(seconds), Math.round(stop.getLegSeconds()),
-			first ? ", first leg, not learned" : "");
+			first ? "the start" : from, method == null ? departure : method, Math.round(seconds),
+			Math.round(stop.getLegSeconds()), first ? ", first leg, not learned" : "");
+	}
+
+	private boolean hasHouseCape()
+	{
+		final Holdings holdings = holdingsTracker.getHoldings();
+		return holdings.countAny(TravelItem.CONSTRUCTION_CAPE.getItemIds()) > 0
+			|| holdings.countAny(TravelItem.MAX_CAPE.getItemIds()) > 0;
+	}
+
+	/** Construction/max cape method that lands at this stop's house portal, or null. */
+	private static TravelMethod houseCapeTo(Location to)
+	{
+		for (TravelMethod method : TravelMethod.values())
+		{
+			if (method.getItem() == TravelItem.CONSTRUCTION_CAPE && method.getDestination() == to.travelHub())
+			{
+				return method;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -1263,7 +1307,9 @@ public class RunSession
 	{
 		final Map<SupplyLine, Integer> take = new LinkedHashMap<>();
 		final Holdings carried = holdingsTracker.getHoldings().carriedOnly();
-		final List<Patch> here = patchesAt(plan, Location.FARMING_GUILD);
+		final List<Patch> here = new ArrayList<>();
+		here.addAll(patchesAt(plan, Location.FARMING_GUILD));
+		here.addAll(patchesAt(plan, Location.HESPORI));
 		for (SupplyLine line : bankSupplies().getLines())
 		{
 			final int vault = line.getWhere().getOrDefault(Holdings.Source.SEED_VAULT, 0);
@@ -1375,11 +1421,20 @@ public class RunSession
 		final boolean current = status == RunView.StopStatus.CURRENT;
 		final String detail = bank == extraBank ? "Get what's missing"
 			: bank == seaweedBank ? "Deposit items seaweed doesn't need"
+			: hesporiBank(bank) ? "Deposit all, then take the Hespori gear"
 			: "Restock for the rest of the run";
 		return new RunView.Stop(bank.title(), detail,
 			status, current ? instruction : null, Collections.emptyList(),
 			current ? bankSteps(bank) : Collections.emptyList(), true,
 			bank != extraBank && bank != seaweedBank && manualBanks.contains(i));
+	}
+
+	/** The bank visit just before the Hespori stop: farm gear off, combat gear on. */
+	private boolean hesporiBank(BankStop bank)
+	{
+		final List<RouteStop> stops = plan.getRoute().getStops();
+		final int next = bank.getAfterStop() + 1;
+		return next < stops.size() && stops.get(next).getLocation() == Location.HESPORI;
 	}
 
 	/** What the bank visit says to deposit, by name, for the log. */
@@ -1479,7 +1534,12 @@ public class RunSession
 	private boolean inGuild()
 	{
 		final Player player = client.getLocalPlayer();
-		return player != null && player.getWorldLocation().getRegionID() == Patch.FARMING_GUILD_HERB.getRegionId();
+		if (player == null)
+		{
+			return false;
+		}
+		final int region = player.getWorldLocation().getRegionID();
+		return region == Patch.FARMING_GUILD_HERB.getRegionId() || region == Patch.FARMING_GUILD_HESPORI.getRegionId();
 	}
 
 	/** Close to this visit's bank chest or booth: where its teleport lands, the bank by the stop, or the guild's. */
@@ -1990,7 +2050,7 @@ public class RunSession
 	static boolean startsAtGuild(RunPlan plan)
 	{
 		final List<RouteStop> stops = plan.getRoute().getStops();
-		return !stops.isEmpty() && stops.get(0).getLocation() == Location.FARMING_GUILD;
+		return !stops.isEmpty() && stops.get(0).getLocation().atFarmingGuild();
 	}
 
 	/** e.g. "6 x Ranarr seed, 1 x Maple sapling", by the items' own names. */

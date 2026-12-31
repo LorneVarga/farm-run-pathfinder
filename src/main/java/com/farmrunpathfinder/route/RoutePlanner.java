@@ -669,7 +669,8 @@ public final class RoutePlanner
 	Leg bestLeg(Location from, Location to)
 	{
 		final TravelMethod chosen = ignoreChoices ? null : config.getTravel().get(to);
-		final boolean chosenUnlocked = chosen != null && access.missingFor(chosen).isEmpty();
+		final boolean chosenUnlocked = chosen != null && chosen.getDestination() == to.travelHub()
+			&& access.missingFor(chosen).isEmpty();
 		if (chosenUnlocked)
 		{
 			// The player may also have picked how (e.g. through the house portal nexus)
@@ -684,7 +685,7 @@ public final class RoutePlanner
 		final List<TravelMethod> candidates = new ArrayList<>();
 		for (TravelMethod method : TravelMethod.values())
 		{
-			if (method.getDestination() == to && access.missingFor(method).isEmpty())
+			if (method.getDestination() == to.travelHub() && access.missingFor(method).isEmpty())
 			{
 				candidates.add(method);
 			}
@@ -692,7 +693,10 @@ public final class RoutePlanner
 		Leg walk = null;
 		final Integer tiles = from == null ? null
 			: TravelTimes.walkTiles(from, to, access.isKnown() ? access.level(Skill.AGILITY) : 0);
-		if (tiles != null)
+		// Construction/max cape lands at Taverley's house portal; walking Falador Park there is for players without it
+		final boolean capeToTaverley = from == Location.FALADOR_PARK && to.travelHub() == Location.TAVERLEY
+			&& owns(TravelItem.CONSTRUCTION_CAPE);
+		if (tiles != null && !capeToTaverley)
 		{
 			final double estimate = tiles * SECONDS_PER_TILE + TravelTimes.WALK_OVERHEAD;
 			final double seconds = learned.adjust(from, to, null, Departure.WALK, estimate);
@@ -720,9 +724,9 @@ public final class RoutePlanner
 			{
 				continue;
 			}
-			final double seconds = baseSeconds(method) + walkSeconds(method) + TravelTimes.LEG_OVERHEAD;
+			final double seconds = baseSeconds(method) + walkSeconds(method, to) + TravelTimes.LEG_OVERHEAD;
 			final Leg leg = new Leg(method, Departure.DIRECT, seconds, true, MISSING_PENALTY,
-				"not owned yet: " + describe(method) + " + overhead " + round(TravelTimes.LEG_OVERHEAD));
+				"not owned yet: " + describe(method, to) + " + overhead " + round(TravelTimes.LEG_OVERHEAD));
 			if (method == chosen)
 			{
 				return leg;
@@ -746,7 +750,7 @@ public final class RoutePlanner
 		double bestRank = best == null ? Double.MAX_VALUE : best.seconds;
 		for (TravelMethod method : methods)
 		{
-			for (Option option : options(method, from))
+			for (Option option : options(method, from, to))
 			{
 				if (how != null && option.departure != how)
 				{
@@ -773,11 +777,11 @@ public final class RoutePlanner
 	}
 
 	/** Every usable way of travelling with this method from here, before overhead. */
-	private List<Option> options(TravelMethod method, Location from)
+	private List<Option> options(TravelMethod method, Location from, Location to)
 	{
 		final List<Option> options = new ArrayList<>();
-		final double walk = walkSeconds(method);
-		final String landing = describe(method);
+		final double walk = walkSeconds(method, to);
+		final String landing = describe(method, to);
 		final boolean house = canTeleportHome();
 		final double toHouse = houseTeleportSeconds();
 		final double viaHouse = toHouse + (poh.isTeleportOutside() ? TravelTimes.HOUSE_DOOR : 0)
@@ -918,6 +922,17 @@ public final class RoutePlanner
 			options.add(new Option(method, Departure.TREE_HOUSE_JEWELLERY_BOX, treeInside + TravelTimes.TELEPORT + walk,
 				treeInsideText + " + jewellery box " + round(TravelTimes.TELEPORT) + " + " + landing));
 		}
+		final boolean mountedDigsite = method.isMountedDigsite() && poh.isMountedDigsitePendant();
+		if (house && mountedDigsite)
+		{
+			options.add(new Option(method, Departure.POH_DIGSITE, viaHouse + TravelTimes.TELEPORT + walk,
+				viaHouseText + " + mounted digsite pendant " + round(TravelTimes.TELEPORT) + " + " + landing));
+		}
+		if (treeWalk != null && mountedDigsite)
+		{
+			options.add(new Option(method, Departure.TREE_HOUSE_DIGSITE, treeInside + TravelTimes.TELEPORT + walk,
+				treeInsideText + " + mounted digsite pendant " + round(TravelTimes.TELEPORT) + " + " + landing));
+		}
 		return options;
 	}
 
@@ -946,16 +961,17 @@ public final class RoutePlanner
 	}
 
 	/** From where the method lands to the patch: the measured walk plus any ride or ladder. */
-	private static double walkSeconds(TravelMethod method)
+	private static double walkSeconds(TravelMethod method, Location to)
 	{
-		return TravelTimes.tiles(method) * SECONDS_PER_TILE + TravelTimes.extraSeconds(method);
+		final double cave = to == Location.HESPORI ? TravelTimes.HESPORI_CAVE_SECONDS : 0;
+		return TravelTimes.tiles(method, to) * SECONDS_PER_TILE + TravelTimes.extraSeconds(method) + cave;
 	}
 
 	/** e.g. "56 tiles 17" or "100 tiles 30 + 40 more": the part of a leg after landing. */
-	private static String describe(TravelMethod method)
+	private static String describe(TravelMethod method, Location to)
 	{
-		final int tiles = TravelTimes.tiles(method);
-		final double extra = TravelTimes.extraSeconds(method);
+		final int tiles = TravelTimes.tiles(method, to);
+		final double extra = TravelTimes.extraSeconds(method) + (to == Location.HESPORI ? TravelTimes.HESPORI_CAVE_SECONDS : 0);
 		return tiles + " tiles " + round(tiles * SECONDS_PER_TILE) + (extra > 0 ? " + " + round(extra) + " more" : "");
 	}
 
@@ -974,7 +990,7 @@ public final class RoutePlanner
 	{
 		for (TravelMethod method : TravelMethod.values())
 		{
-			if (method.getDestination() != to || !access.missingFor(method).isEmpty())
+			if (method.getDestination() != to.travelHub() || !access.missingFor(method).isEmpty())
 			{
 				continue;
 			}

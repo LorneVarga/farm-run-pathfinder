@@ -50,7 +50,7 @@ public final class WalkGrid
 	 */
 	public static Integer tiles(Location location, WorldPoint point)
 	{
-		final Grid grid = grids().get(location);
+		final Grid grid = grids().get(location == Location.HESPORI ? Location.FARMING_GUILD : location);
 		if (grid == null || point == null)
 		{
 			return null;

@@ -138,11 +138,6 @@ public final class RunSelector
 		{
 			return true;
 		}
-		// A checked redwood stays as a tree to chop; the farm run is done with it until it dies or is cleared
-		if (prediction.getPatch().getType() == PatchType.REDWOOD && prediction.getState() == PatchState.HARVESTABLE)
-		{
-			return false;
-		}
 		return prediction.getState() != PatchState.GROWING;
 	}
 

@@ -65,7 +65,7 @@ final class BankPlanner
 		/** At the Farming Guild's bank, where the seed vault is. */
 		boolean isAtGuild()
 		{
-			return trip != null || teleport == null && location == Location.FARMING_GUILD;
+			return trip != null || teleport == null && location.atFarmingGuild();
 		}
 	}
 
@@ -214,7 +214,7 @@ final class BankPlanner
 		BankTeleport teleport, BiFunction<Location, Location, Double> chainSaving, boolean notGuild)
 	{
 		final Location here = stops.get(after).getLocation();
-		Visit best = notGuild && here == Location.FARMING_GUILD ? null : nearVisit(stops, after, chainSaving);
+		Visit best = notGuild && here.atFarmingGuild() ? null : nearVisit(stops, after, chainSaving);
 		// The teleport item takes a slot until it's used
 		if (teleport != null && used + 1 <= slotLimit)
 		{
@@ -251,7 +251,7 @@ final class BankPlanner
 		BiFunction<Location, Location, Double> chainSaving, Guild guild)
 	{
 		final Location here = stops.get(after).getLocation();
-		if (here == Location.FARMING_GUILD)
+		if (here.atFarmingGuild())
 		{
 			return nearVisit(stops, after, chainSaving);
 		}

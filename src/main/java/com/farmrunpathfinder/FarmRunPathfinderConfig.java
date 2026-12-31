@@ -115,7 +115,7 @@ public interface FarmRunPathfinderConfig extends Config
 	@ConfigItem(
 		keyName = "patchTimersOverlay",
 		name = "Patch timers overlay",
-		description = "Show ticked patches and their timers on screen",
+		description = "Show each ticked patch type and its soonest timer on screen",
 		hidden = true,
 		position = 11
 	)

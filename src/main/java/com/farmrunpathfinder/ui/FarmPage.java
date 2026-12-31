@@ -113,6 +113,24 @@ class FarmPage extends SetupPanel
 		for (PatchType type : PatchType.values())
 		{
 			s.addContent(subheader(type.getDisplayName()));
+			if (type == PatchType.ANIMA)
+			{
+				s.addContent(label("Plant the highest you have seeds for"));
+				final List<Crop> order = config.getAnimaPriority();
+				for (int i = 0; i < order.size(); i++)
+				{
+					final int index = i;
+					final List<Crop> taken = new ArrayList<>(order.subList(0, index));
+					s.addContent(labeled(i == 0 ? "1st" : i == 1 ? "2nd" : "3rd",
+						combo(cropChoices(type, farming, false, taken), order.get(index),
+							crop ->
+							{
+								saveRun(() -> setAnimaChoice(config, index, crop));
+								rebuild();
+							})));
+				}
+				continue;
+			}
 			final Crop firstCrop = config.cropFor(type, farming);
 			final JComponent first = combo(cropChoices(type, farming, false, Collections.emptyList()), firstCrop,
 				crop ->
@@ -151,6 +169,14 @@ class FarmPage extends SetupPanel
 		}
 
 		return s;
+	}
+
+	private static void setAnimaChoice(RunConfig config, int index, Crop crop)
+	{
+		final List<Crop> order = new ArrayList<>(config.getAnimaPriority());
+		order.remove(crop);
+		order.add(Math.min(index, order.size()), crop);
+		config.setAnimaPriority(order);
 	}
 
 	/** Which herbs go in the patches that never get diseased. */
@@ -263,7 +289,7 @@ class FarmPage extends SetupPanel
 			}
 			if (type == PatchType.REDWOOD)
 			{
-				s.addContent(note("A grown redwood stays for chopping. Alexandra clears it for 2,000 coins."));
+				s.addContent(note("Alexandra clears a grown redwood for 2,000 coins. You can't chop or dig it up."));
 				continue;
 			}
 			s.addContent(checkBox("Pay 200 coins to clear grown " + type.getDisplayName().toLowerCase() + "s",

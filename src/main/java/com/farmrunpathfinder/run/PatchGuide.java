@@ -19,6 +19,7 @@ import com.farmrunpathfinder.settings.Protection;
 import com.farmrunpathfinder.settings.RunConfig;
 import com.farmrunpathfinder.settings.SettingsStore;
 import com.farmrunpathfinder.supply.FlowerProtection;
+import com.farmrunpathfinder.supply.HarvestSlots;
 import com.farmrunpathfinder.supply.Holdings;
 import com.farmrunpathfinder.supply.HoldingsTracker;
 import com.farmrunpathfinder.supply.SupplyCalculator;
@@ -36,8 +37,10 @@ import javax.inject.Singleton;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.NPC;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.NpcID;
 
 /**
  * The work at a stop's patches (docs/REBUILD.md, Sprint 4): the next step at each patch from its live state
@@ -197,6 +200,9 @@ class PatchGuide
 			: text.contains("belladonna") || text.contains("nightshade") ? PatchType.BELLADONNA
 			: text.contains("mushroom") ? PatchType.MUSHROOM
 			: text.contains("cactus") ? PatchType.CACTUS
+			: text.contains("hespori") ? PatchType.HESPORI
+			: text.contains("anima") || text.contains("attas") || text.contains("iasor") || text.contains("kronos")
+				? PatchType.ANIMA
 			: text.contains("tree") ? PatchType.TREE : null;
 		Patch found = null;
 		for (Patch patch : here)
@@ -220,7 +226,7 @@ class PatchGuide
 	 */
 	String nextStep(RouteStop stop, List<Patch> here)
 	{
-		for (Patch patch : protectingFlowersFirst(navigator.nearestFirst(here, currentPatch)))
+		for (Patch patch : protectingFlowersFirst(hesporiFirst(navigator.nearestFirst(here, currentPatch))))
 		{
 			final Progress p = progress(patch);
 			if (p.skipped)
@@ -228,12 +234,17 @@ class PatchGuide
 				p.done = true;
 				continue;
 			}
-			// Seen done stays done (its tick is locked), so a stop passed again after going back needs nothing
+			final PatchPrediction live = patchTracker.predict(patch);
+			// Seen done stays done unless a later reading still needs work (e.g. the patch was cleared).
 			if (p.done)
 			{
-				continue;
+				if (live == null || live.getObservedAt() < navigator.getArrivedAtSeconds()
+					|| StepAdvisor.advise(goal(patch, p), live).getAction() == StepAdvisor.Action.DONE)
+				{
+					continue;
+				}
+				p.done = false;
 			}
-			final PatchPrediction live = patchTracker.predict(patch);
 			// Only trust a reading taken since arriving: an estimate from the last visit can say a tree is
 			// still growing when it's ready, which would skip the patch
 			if (live == null || live.getObservedAt() < navigator.getArrivedAtSeconds())
@@ -254,7 +265,12 @@ class PatchGuide
 				p.done = true;
 				continue;
 			}
-			final StepAdvisor.Advice advice = StepAdvisor.advise(goal(patch, p), live);
+			StepAdvisor.Advice advice = StepAdvisor.advise(goal(patch, p), live);
+			if (patch.getType() == PatchType.HESPORI && live.getState() == PatchState.HARVESTABLE
+				&& patchTracker.getPatchesInRange().contains(patch) && !hesporiAlive())
+			{
+				advice = new StepAdvisor.Advice(StepAdvisor.Action.PICK, "Harvest the Hespori with your spade");
+			}
 			if (advice.getAction() == StepAdvisor.Action.PAY)
 			{
 				watchPayment(patch, p);
@@ -301,6 +317,34 @@ class PatchGuide
 		{
 			p.paid = true;
 		}
+	}
+
+	/** Kill Hespori before the anima patch on the way out of the cave. */
+	private static List<Patch> hesporiFirst(List<Patch> patches)
+	{
+		Patch hespori = null;
+		for (Patch patch : patches)
+		{
+			if (patch.getType() == PatchType.HESPORI)
+			{
+				hespori = patch;
+				break;
+			}
+		}
+		if (hespori == null)
+		{
+			return patches;
+		}
+		final List<Patch> ordered = new ArrayList<>();
+		ordered.add(hespori);
+		for (Patch patch : patches)
+		{
+			if (patch != hespori)
+			{
+				ordered.add(patch);
+			}
+		}
+		return ordered;
 	}
 
 	/**
@@ -403,6 +447,8 @@ class PatchGuide
 			case DIG_STUMP:
 				items.add(ItemID.SPADE);
 				break;
+			case KILL:
+				break;
 			case CHOP:
 				for (int axe : SupplyItems.AXES)
 				{
@@ -420,6 +466,10 @@ class PatchGuide
 				}
 				break;
 			case PICK:
+				if (currentPatch.getType() == PatchType.HESPORI)
+				{
+					items.add(ItemID.SPADE);
+				}
 				if (currentPatch.getType() == PatchType.BELLADONNA)
 				{
 					for (int gloves : SupplyItems.NIGHTSHADE_GLOVES)
@@ -601,55 +651,48 @@ class PatchGuide
 		{
 			return null;
 		}
-		if (freeInventorySlots() > 0)
+		final int free = freeInventorySlots();
+		if (free >= expected)
 		{
 			return null;
 		}
-		return currentPatch.getType() == PatchType.SEAWEED
-			? "Inventory full: surface and bank on the island"
-			: "Inventory full: note produce on the tool leprechaun";
+		if (currentPatch.getType() == PatchType.SEAWEED)
+		{
+			return free == 0 ? "Inventory full: surface and bank on the island"
+				: "Need " + expected + " empty slots for seaweed (you have " + free + ")";
+		}
+		return free == 0 ? "Inventory full: note produce on the tool leprechaun"
+			: "Need " + expected + " empty slots for this harvest (you have " + free + ")";
 	}
 
-	/** Inventory slots the next harvest here will take (herbs and fruit), 0 if none. */
+	/** Inventory slots the next harvest here will take, 0 if none. */
 	static int expectedHarvest(Patch patch, StepAdvisor.Action action, PatchPrediction live)
 	{
-		if (patch.getType() == PatchType.SEAWEED)
+		if (action != StepAdvisor.Action.PICK && action != StepAdvisor.Action.CHECK_HEALTH
+			&& action != StepAdvisor.Action.KILL)
 		{
-			return action == StepAdvisor.Action.PICK ? 1 : 0;
-		}
-		if (patch.getType() == PatchType.BELLADONNA
-			|| (patch.getType() == PatchType.CACTUS && (live == null || live.getCrop() != Crop.POTATO_CACTUS)))
-		{
-			// Nightshade and cactus spines stack
 			return 0;
 		}
-		if (patch.getType() == PatchType.CACTUS)
+		if (patch.getType() == PatchType.CACTUS && action != StepAdvisor.Action.PICK
+			&& action != StepAdvisor.Action.CHECK_HEALTH)
 		{
-			return action == StepAdvisor.Action.PICK && live != null ? live.getStage() : 0;
+			return 0;
 		}
-		if (patch.getType() == PatchType.MUSHROOM)
+		return HarvestSlots.harvestTake(patch, live, false);
+	}
+
+	private boolean hesporiAlive()
+	{
+		for (NPC npc : client.getNpcs())
 		{
-			if (action != StepAdvisor.Action.PICK)
+			if (npc != null && (npc.getId() == NpcID.HESPORI
+				|| npc.getId() == NpcID.HESPORI_HEALER_ACTIVE
+				|| npc.getId() == NpcID.HESPORI_HEALER_INACTIVE))
 			{
-				return 0;
+				return true;
 			}
-			return live == null ? 6 : Math.max(1, 6 - live.getStage());
 		}
-		if (!patch.getType().isHealthChecked())
-		{
-			// Herbs, allotments and hops: a handful each (flowers are a few)
-			return action == StepAdvisor.Action.PICK ? SupplyCalculator.HERBS_PER_PATCH : 0;
-		}
-		if (patch.getType().harvestsBeforeClear())
-		{
-			if (action == StepAdvisor.Action.PICK && live != null)
-			{
-				return live.getStage();
-			}
-			return action == StepAdvisor.Action.CHECK_HEALTH
-				? (patch.getType() == PatchType.CELASTRUS ? 3 : SupplyCalculator.FRUIT_PER_TREE) : 0;
-		}
-		return 0;
+		return false;
 	}
 
 	private int freeInventorySlots()

@@ -79,6 +79,8 @@ public class RouteStop
 				return "House portal nexus: " + method.getDisplayName();
 			case POH_JEWELLERY_BOX:
 				return "House jewellery box: " + method.getDisplayName();
+			case POH_DIGSITE:
+				return "House mounted digsite pendant: " + method.getDisplayName();
 			case POH_FAIRY_RING:
 				return "House fairy ring: " + method.getDisplayName();
 			case POH_SPIRIT_TREE:
@@ -89,6 +91,8 @@ public class RouteStop
 				return "Spirit tree to your house, then the portal nexus: " + method.getDisplayName();
 			case TREE_HOUSE_JEWELLERY_BOX:
 				return "Spirit tree to your house, then the jewellery box: " + method.getDisplayName();
+			case TREE_HOUSE_DIGSITE:
+				return "Spirit tree to your house, then the mounted digsite pendant: " + method.getDisplayName();
 			case TREE_HOUSE_FAIRY_RING:
 				return "Spirit tree to your house, then the fairy ring: " + method.getDisplayName();
 			case FAIRY_RING_NEARBY:

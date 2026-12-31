@@ -15,6 +15,7 @@ import com.farmrunpathfinder.data.SupplyItems;
 import com.farmrunpathfinder.data.Unlock;
 import com.farmrunpathfinder.data.travel.Rune;
 import com.farmrunpathfinder.data.travel.TravelItem;
+import com.farmrunpathfinder.route.Departure;
 import com.farmrunpathfinder.route.Route;
 import com.farmrunpathfinder.route.RoutePlanner;
 import com.farmrunpathfinder.route.RunSelection;
@@ -186,6 +187,29 @@ public class SupplyCalculatorTest
 	}
 
 	@Test
+	public void mountedDigsitePendantLeavesThePendantAtHome()
+	{
+		final Map<Integer, Integer> bank = new HashMap<>();
+		bank.put(ItemID.SEAWEED_SEED, 2);
+		bank.put(ItemID.FOSSIL_NUMULITE, 400);
+		bank.put(ItemID.MEDALLION_OF_THE_DEEP, 1);
+		bank.put(ItemID.BUCKET_ULTRACOMPOST, 2);
+		final Holdings holdings = holdings(bank, Collections.emptySet());
+		final RunConfig config = onlyType(PatchType.SEAWEED);
+		final RunSelection selection = RunSelector.select(config, AccessSnapshot.UNKNOWN, NEVER_SEEN, NOW, true,
+			Collections.emptyMap());
+		final PohSetup poh = new PohSetup();
+		poh.setMountedDigsitePendant(true);
+		final Route route = RoutePlanner.plan(selection.getPatches(), config, AccessSnapshot.UNKNOWN, holdings, poh);
+		assertEquals(Departure.POH_DIGSITE, route.getStops().get(0).getDeparture());
+		final SupplyPlan plan = SupplyCalculator.calculate(config, AccessSnapshot.UNKNOWN, holdings, selection, route,
+			NEVER_SEEN, id -> "item " + id, id -> 0);
+		assertNull(find(plan, "item " + ItemID.NECKLACE_OF_DIGSITE_1));
+		assertNull(find(plan, "item " + ItemID.NECKLACE_OF_DIGSITE_5));
+		assertTrue(plan.getTravelPlan().get(0).contains("mounted digsite pendant"));
+	}
+
+	@Test
 	public void celastrusRunTakesPotatoCactiAndAnAxe()
 	{
 		final Map<Integer, Integer> bank = new HashMap<>();
@@ -214,7 +238,7 @@ public class SupplyCalculatorTest
 		assertEquals(1, find(plan, "item " + ItemID.PLANTPOT_REDWOOD_TREE_SAPLING).getNeed());
 		assertEquals(6, find(plan, "item " + ItemID.DRAGONFRUIT + " (noted)").getNeed());
 		assertNull(find(plan, "Axe"));
-		assertNull(find(plan, "Coins"));
+		assertEquals(Crop.REDWOOD_CLEAR_COINS, find(plan, "Coins").getNeed());
 	}
 
 	@Test
@@ -322,6 +346,7 @@ public class SupplyCalculatorTest
 		assertTrue(RunSelector.isDue(null));
 		assertFalse(RunSelector.isDue(prediction(Patch.CATHERBY_HERB, PatchState.GROWING)));
 		assertTrue(RunSelector.isDue(prediction(Patch.CATHERBY_HERB, PatchState.DEAD)));
+		assertTrue(RunSelector.isDue(prediction(Patch.FARMING_GUILD_REDWOOD, PatchState.HARVESTABLE)));
 		assertTrue(SupplyCalculator.needsClearing(PatchState.CHECK_HEALTH));
 		assertTrue(SupplyCalculator.needsClearing(PatchState.STUMP));
 		assertFalse(SupplyCalculator.needsClearing(PatchState.EMPTY));
@@ -695,6 +720,33 @@ public class SupplyCalculatorTest
 		need.put(Rune.FIRE, 1);
 		final Holdings dust = pouch(5, 1, Collections.emptyMap());
 		assertTrue(SupplyCalculator.runeItems(SupplyCalculator.notInPouch(need, dust), dust).isEmpty());
+	}
+
+	@Test
+	public void hesporiKitDoesNotBreakRunePlanning()
+	{
+		final Map<Integer, Integer> bank = new HashMap<>();
+		bank.put(ItemID.ABYSSAL_WHIP, 1);
+		bank.put(ItemID.RUNE_FULL_HELM, 1);
+		bank.put(ItemID.LAVA_BATTLESTAFF, 1);
+		final Holdings held = holdings(bank, Collections.emptySet());
+		final Map<TravelItem.WearSlot, Object> wear = new EnumMap<>(TravelItem.WearSlot.class);
+		wear.put(TravelItem.WearSlot.WEAPON, ItemID.ABYSSAL_WHIP);
+		wear.put(TravelItem.WearSlot.HEAD, ItemID.RUNE_FULL_HELM);
+		wear.put(TravelItem.WearSlot.WEAPON, ItemID.LAVA_BATTLESTAFF);
+		assertTrue(SupplyCalculator.infiniteRunes(wear, held).contains(Rune.FIRE));
+
+		wear.put(TravelItem.WearSlot.WEAPON, ItemID.ABYSSAL_WHIP);
+		assertFalse(SupplyCalculator.infiniteRunes(wear, held).contains(Rune.FIRE));
+
+		final RunConfig config = onlyType(PatchType.HESPORI);
+		final Function<Patch, PatchPrediction> harvestable = p -> p == Patch.FARMING_GUILD_HESPORI
+			? new PatchPrediction(p, Crop.HESPORI, PatchState.HARVESTABLE, 0, 4, 0, 0, 0,
+				PatchPrediction.Source.THIS_PLUGIN)
+			: null;
+		final SupplyPlan plan = plan(config, AccessSnapshot.UNKNOWN, held, harvestable, false);
+		assertNotNull(plan);
+		assertFalse(plan.getLines().isEmpty());
 	}
 
 	@Test

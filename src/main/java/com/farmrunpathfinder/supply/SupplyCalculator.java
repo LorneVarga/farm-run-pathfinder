@@ -142,7 +142,7 @@ public final class SupplyCalculator
 				// Only trees are cleared; a grown allotment or hops patch is just picked
 				if (type == PatchType.REDWOOD)
 				{
-					if (state == PatchState.DEAD)
+					if (state == PatchState.DEAD || needsClearing(state))
 					{
 						coins += Crop.REDWOOD_CLEAR_COINS;
 					}
@@ -394,6 +394,15 @@ public final class SupplyCalculator
 		{
 			wear.put(TravelItem.WearSlot.WEAPON, swaps.start());
 		}
+		final boolean hesporiFight = hesporiFight(patches, predictions);
+		final HesporiKit hesporiKit = hesporiFight ? HesporiKit.pick(holdings) : null;
+		if (hesporiKit != null)
+		{
+			for (HesporiKit.Worn piece : hesporiKit.worn())
+			{
+				wear.put(piece.slot, piece.id);
+			}
+		}
 		travelItems.forEach((item, stops) ->
 		{
 			final boolean worn = wear.containsValue(item);
@@ -445,6 +454,10 @@ public final class SupplyCalculator
 			if (item instanceof Integer && (swaps == null || e.getKey() != TravelItem.WearSlot.WEAPON))
 			{
 				final int id = (Integer) item;
+				if (!SupplyItems.INFINITE_RUNE_ITEMS.containsKey(id))
+				{
+					continue;
+				}
 				lines.add(line(SupplyLine.Group.RUNES, itemName.apply(id), 1, holdings, carried, "Covers the "
 					+ coveredText(id, runeNeed) + " runes. " + (SupplyItems.RUNE_TOMES.contains(id) ? "Wear" : "Wield")
 					+ " it: no runes to carry", 0, id).worn());
@@ -477,7 +490,7 @@ public final class SupplyCalculator
 		if (coins > 0)
 		{
 			lines.add(line(SupplyLine.Group.PAYMENTS, "Coins", coins, holdings, carried,
-				"200 per tree cleared by the gardener, plus travel fares", 1, ItemID.COINS).usedUp());
+				"Gardener clearing fees, plus travel fares", 1, ItemID.COINS).usedUp());
 		}
 
 		// Tools and compost
@@ -507,6 +520,10 @@ public final class SupplyCalculator
 		if (gloves != null)
 		{
 			lines.add(gloves);
+		}
+		if (hesporiKit != null)
+		{
+			lines.addAll(hesporiLines(hesporiKit, holdings, carried, wear, itemName, warnings));
 		}
 		lines.addAll(compostLines(compost, holdings, carried, warnings));
 
@@ -558,6 +575,7 @@ public final class SupplyCalculator
 		{
 			slots += line.getSlots();
 		}
+		slots = HarvestSlots.peak(slots, route, patches, predictions, plantings, holdings);
 		if (!holdings.isBankKnown())
 		{
 			warnings.add("Open your bank once so its contents can be counted.");
@@ -884,7 +902,11 @@ public final class SupplyCalculator
 		{
 			if (item instanceof Integer)
 			{
-				infinite.addAll(SupplyItems.INFINITE_RUNE_ITEMS.get(item));
+				final Set<Rune> runes = SupplyItems.INFINITE_RUNE_ITEMS.get(item);
+				if (runes != null)
+				{
+					infinite.addAll(runes);
+				}
 			}
 		}
 		return infinite;
@@ -1199,6 +1221,94 @@ public final class SupplyCalculator
 			+ "; switch at your house altar first, and back again after");
 		return " (runes, " + book + "; switch at your house altar)";
 	}
+	public static boolean hesporiFight(List<Patch> patches, Function<Patch, PatchPrediction> predictions)
+	{
+		for (Patch patch : patches)
+		{
+			if (patch.getType() != PatchType.HESPORI)
+			{
+				continue;
+			}
+			final PatchPrediction prediction = predictions.apply(patch);
+			final PatchState state = prediction != null ? prediction.getState() : PatchState.UNKNOWN;
+			if (state == PatchState.HARVESTABLE || state == PatchState.UNKNOWN)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static List<SupplyLine> hesporiLines(HesporiKit kit, Holdings holdings, Holdings carried,
+		Map<TravelItem.WearSlot, Object> wear, IntFunction<String> itemName, List<String> warnings)
+	{
+		final List<SupplyLine> lines = new ArrayList<>();
+		if (kit.slash == null)
+		{
+			warnings.add("Hespori: bring a slash weapon");
+		}
+		addWorn(lines, kit.slash, kit.slash != null ? new int[]{kit.slash} : SupplyItems.HESPORI_SLASH,
+			"Slash weapon", holdings, carried, wear, TravelItem.WearSlot.WEAPON, itemName);
+		if (kit.spec != null)
+		{
+			lines.add(line(SupplyLine.Group.TOOLS, itemName.apply(kit.spec), 1, holdings, carried,
+				"Special attack", 1, kit.spec));
+		}
+		else
+		{
+			lines.add(line(SupplyLine.Group.TOOLS, "Dragon dagger", 1, holdings, carried, "Special attack", 1,
+				SupplyItems.HESPORI_SPEC));
+		}
+		final boolean blowpipe = kit.ranged[0] == ItemID.TOXIC_BLOWPIPE || kit.ranged[0] == ItemID.TOXIC_BLOWPIPE_LOADED
+			|| kit.ranged[0] == ItemID.TOXIC_BLOWPIPE_ORNAMENT || kit.ranged[0] == ItemID.TOXIC_BLOWPIPE_LOADED_ORNAMENT;
+		lines.add(line(SupplyLine.Group.TOOLS, itemName.apply(kit.ranged[0]), blowpipe ? 1 : 50, holdings, carried,
+			"Blowpipe or darts for the flowers", 1, kit.ranged));
+		addWorn(lines, kit.head, kit.head != null ? new int[]{kit.head} : SupplyItems.HESPORI_HEAD, "Helm",
+			holdings, carried, wear, TravelItem.WearSlot.HEAD, itemName);
+		addWorn(lines, kit.cape, kit.cape != null ? new int[]{kit.cape} : SupplyItems.HESPORI_CAPE, "Cape",
+			holdings, carried, wear, TravelItem.WearSlot.CAPE, itemName);
+		addWorn(lines, kit.neck, kit.neck != null ? new int[]{kit.neck} : SupplyItems.HESPORI_NECK, "Amulet",
+			holdings, carried, wear, TravelItem.WearSlot.NECK, itemName);
+		addWorn(lines, kit.body, kit.body != null ? new int[]{kit.body} : SupplyItems.HESPORI_BODY, "Body",
+			holdings, carried, wear, TravelItem.WearSlot.BODY, itemName);
+		addWorn(lines, kit.legs, kit.legs != null ? new int[]{kit.legs} : SupplyItems.HESPORI_LEGS, "Legs",
+			holdings, carried, wear, TravelItem.WearSlot.LEGS, itemName);
+		addWorn(lines, kit.hands, kit.hands != null ? new int[]{kit.hands} : SupplyItems.HESPORI_HANDS, "Gloves",
+			holdings, carried, wear, TravelItem.WearSlot.HANDS, itemName);
+		addWorn(lines, kit.feet, kit.feet != null ? new int[]{kit.feet} : SupplyItems.HESPORI_FEET, "Boots",
+			holdings, carried, wear, TravelItem.WearSlot.FEET, itemName);
+		addWorn(lines, kit.shield, kit.shield != null ? new int[]{kit.shield} : SupplyItems.HESPORI_SHIELD, "Defender",
+			holdings, carried, wear, TravelItem.WearSlot.SHIELD, itemName);
+		addWorn(lines, kit.ring, kit.ring != null ? new int[]{kit.ring} : SupplyItems.HESPORI_RING, "Ring",
+			holdings, carried, wear, TravelItem.WearSlot.RING, itemName);
+		lines.add(line(SupplyLine.Group.TOOLS, itemName.apply(kit.combatPot[0]), 1, holdings, carried,
+			"Super combat", 1, kit.combatPot).usedUp());
+		lines.add(line(SupplyLine.Group.TOOLS, itemName.apply(kit.prayerPot[0]), 2, holdings, carried,
+			"Prayer", 2, kit.prayerPot).usedUp());
+		lines.add(line(SupplyLine.Group.TOOLS, itemName.apply(kit.restorePot[0]), 1, holdings, carried,
+			"Restore", 1, kit.restorePot).usedUp());
+		lines.add(line(SupplyLine.Group.TOOLS, itemName.apply(kit.rangingPot[0]), 1, holdings, carried,
+			"Ranging", 1, kit.rangingPot).usedUp());
+		if (kit.poison != null)
+		{
+			lines.add(line(SupplyLine.Group.TOOLS, itemName.apply(kit.poison[0]), 1, holdings, carried,
+				"Antipoison", 1, kit.poison).usedUp());
+		}
+		lines.add(line(SupplyLine.Group.TOOLS, itemName.apply(kit.food[0]), 4, holdings, carried, "Food", 4, kit.food)
+			.usedUp());
+		return lines;
+	}
+
+	private static void addWorn(List<SupplyLine> lines, Integer picked, int[] ids, String fallback, Holdings holdings,
+		Holdings carried, Map<TravelItem.WearSlot, Object> wear, TravelItem.WearSlot slot, IntFunction<String> itemName)
+	{
+		final boolean worn = picked != null && picked.equals(wear.get(slot));
+		final String name = picked != null ? itemName.apply(picked) : fallback;
+		final SupplyLine line = line(SupplyLine.Group.TOOLS, name, 1, holdings, carried,
+			worn ? "Wear it: no inventory slot" : "Hespori", worn ? 0 : 1, ids);
+		lines.add(worn ? line.worn() : line);
+	}
+
 	/** A grown tree or its stump must be cleared before replanting; unknown patches are assumed grown. */
 	static boolean needsClearing(PatchState state)
 	{

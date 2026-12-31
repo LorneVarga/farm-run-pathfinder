@@ -164,7 +164,7 @@ public class RunService
 		// somewhere first, so plan from anywhere (elzerma)
 		final Location startStop = here != null ? here : near;
 		if (startStop != null && TravelTimes.bankTiles(startStop) == null
-			&& supplies.missingCount(startStop == Location.FARMING_GUILD) > 0)
+			&& supplies.missingCount(startStop.atFarmingGuild()) > 0)
 		{
 			route = RoutePlanner.plan(selection.getPatches(), config, access, holdings,
 				settings.getAccount().getPoh(), timings.learned(), null, null, 0);
@@ -213,6 +213,16 @@ public class RunService
 			bankStops.clear();
 			bankStops.addAll(split.stops);
 		}
+		// Hespori is its own inventory: bank, take combat gear, kill, maybe the anima patch, then bank for the rest
+		if (SupplyCalculator.hesporiFight(selection.getPatches(), patchTracker::predict) && route.getStops().size() > 1
+			&& hesporiAt(route) >= 0)
+		{
+			final Banked split = hesporiSplit(config, access, holdings, selection, route, bankStops);
+			route = split.route;
+			supplies = split.first;
+			bankStops.clear();
+			bankStops.addAll(split.stops);
+		}
 
 		final Map<Location, List<String>> objectives = new EnumMap<>(Location.class);
 		for (Patch patch : selection.getPatches())
@@ -256,7 +266,8 @@ public class RunService
 	static boolean plansFromGuild(RunConfig config, Route route, SupplyPlan supplies)
 	{
 		return config.getStartLocation() == null && !route.getStops().isEmpty()
-			&& !route.setsOffFrom(Location.FARMING_GUILD) && !supplies.onlyInVault().isEmpty();
+			&& !route.setsOffFrom(Location.FARMING_GUILD) && !route.setsOffFrom(Location.HESPORI)
+			&& !supplies.onlyInVault().isEmpty();
 	}
 
 	/** "Bank at the Farming Guild": a run that banks partway gets the seed vault's seeds at the guild then (issue #8). */
@@ -269,7 +280,12 @@ public class RunService
 	private boolean inGuild()
 	{
 		final Player player = client.getLocalPlayer();
-		return player != null && player.getWorldLocation().getRegionID() == Patch.FARMING_GUILD_HERB.getRegionId();
+		if (player == null)
+		{
+			return false;
+		}
+		final int region = player.getWorldLocation().getRegionID();
+		return region == Patch.FARMING_GUILD_HERB.getRegionId() || region == Patch.FARMING_GUILD_HESPORI.getRegionId();
 	}
 
 	/**
@@ -425,6 +441,96 @@ public class RunService
 			Collections.unmodifiableMap(plantings), first.getStaffSwaps()), banks);
 	}
 
+	private static int hesporiAt(Route route)
+	{
+		final List<RouteStop> stops = route.getStops();
+		for (int i = 0; i < stops.size(); i++)
+		{
+			if (stops.get(i).getLocation() == Location.HESPORI)
+			{
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/**
+	 * Bank before Hespori for combat gear, and after it if farm stops remain. Existing bank visits stay unless they
+	 * already sit on those cuts.
+	 */
+	private Banked hesporiSplit(RunConfig config, AccessSnapshot access, Holdings holdings, RunSelection selection,
+		Route route, List<BankStop> existing)
+	{
+		final List<RouteStop> stops = route.getStops();
+		final int hespori = hesporiAt(route);
+		final Map<Integer, BankStop> byAfter = new HashMap<>();
+		for (BankStop bank : existing)
+		{
+			byAfter.put(bank.getAfterStop(), bank);
+		}
+		if (hespori > 0)
+		{
+			byAfter.putIfAbsent(hespori - 1, hesporiBank(hespori - 1, stops.get(hespori - 1).getLocation(), access,
+				holdings));
+		}
+		if (hespori < stops.size() - 1)
+		{
+			byAfter.putIfAbsent(hespori, hesporiBank(hespori, Location.HESPORI, access, holdings));
+		}
+		final List<Integer> cuts = new ArrayList<>(byAfter.keySet());
+		Collections.sort(cuts);
+		final List<SupplyPlan> parts = new ArrayList<>();
+		Holdings left = holdings;
+		int start = 0;
+		for (int i = 0; i <= cuts.size(); i++)
+		{
+			final int end = i < cuts.size() ? cuts.get(i) + 1 : stops.size();
+			SupplyPlan part = part(config, access, left, selection, stops.subList(start, end), route);
+			if (i < cuts.size())
+			{
+				part = withVisitItem(part, byAfter.get(cuts.get(i)), left);
+			}
+			parts.add(part);
+			left = part.leftAfter(left);
+			start = end;
+		}
+		final List<BankStop> filled = new ArrayList<>();
+		for (int i = 0; i < cuts.size(); i++)
+		{
+			final BankStop old = byAfter.get(cuts.get(i));
+			filled.add(new BankStop(old.getAfterStop(), old.getLocation(), parts.get(i + 1), old.getTeleport(),
+				old.getTrip()));
+		}
+		final SupplyPlan first = parts.get(0);
+		final Map<Patch, Crop> plantings = new EnumMap<>(Patch.class);
+		for (SupplyPlan part : parts)
+		{
+			plantings.putAll(part.getPlantings());
+		}
+		return new Banked(route, new SupplyPlan(first.getLines(), first.getPatchCounts(), first.getNotDue(),
+			first.getTravelPlan(), first.getWarnings(), first.getCoins(), first.getRuneSummary(), first.getSlots(),
+			Collections.unmodifiableMap(plantings), first.getStaffSwaps()), filled);
+	}
+
+	private BankStop hesporiBank(int afterStop, Location location, AccessSnapshot access, Holdings holdings)
+	{
+		final BankTeleport teleport = TravelTimes.bankTiles(location) == null ? BankTeleport.best(access, holdings) : null;
+		return new BankStop(afterStop, location, SupplyPlan.EMPTY, teleport);
+	}
+
+	private static SupplyPlan withVisitItem(SupplyPlan part, BankStop bank, Holdings holdings)
+	{
+		if (bank.getTeleport() != null)
+		{
+			return withTeleport(part, bank.getTeleport(), holdings);
+		}
+		if (bank.getTrip() != null)
+		{
+			return withTrip(part, bank.getTrip(), holdings);
+		}
+		return part;
+	}
+
 	/** The supplies for some of the route's stops on their own. */
 	private SupplyPlan part(RunConfig config, AccessSnapshot access, Holdings holdings, RunSelection selection,
 		List<RouteStop> stops, Route route)
@@ -468,10 +574,10 @@ public class RunService
 			@Override
 			public RouteStop from(Location to)
 			{
-				if (to == Location.FARMING_GUILD)
+				if (to.atFarmingGuild())
 				{
 					// From the guild's bank out to its patches
-					final int tiles = TravelTimes.bankTiles(Location.FARMING_GUILD);
+					final int tiles = TravelTimes.bankTiles(to);
 					return new RouteStop(to, null, Departure.WALK, tiles * TravelTimes.SECONDS_PER_TILE, false,
 						"from the bank " + tiles + " tiles");
 				}

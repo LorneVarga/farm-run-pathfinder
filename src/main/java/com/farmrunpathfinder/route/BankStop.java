@@ -38,13 +38,13 @@ public class BankStop
 	/** At the Farming Guild's bank, where the seed vault is: after the guild's own stop, or by a trip there. */
 	public boolean isAtGuild()
 	{
-		return trip != null || teleport == null && location == Location.FARMING_GUILD;
+		return trip != null || teleport == null && location.atFarmingGuild();
 	}
 
 	/** Where the bank is, when it isn't reached by a bank teleport: by the stop, or the Farming Guild's. */
 	public Location getBankLocation()
 	{
-		return trip != null ? Location.FARMING_GUILD : location;
+		return trip != null ? Location.FARMING_GUILD : location.atFarmingGuild() ? Location.FARMING_GUILD : location;
 	}
 
 	/** e.g. "Bank near Gnome Stronghold" or "Bank at the Castle Wars bank chest". */
@@ -56,7 +56,9 @@ public class BankStop
 		}
 		// An unplanned visit (an item gone missing) can come where there's no bank close by
 		return teleport != null ? "Bank at " + teleport.getBankName()
-			: TravelTimes.bankTiles(location) == null ? "Go to a bank" : "Bank near " + location.getDisplayName();
+			: TravelTimes.bankTiles(location) == null ? "Go to a bank"
+				: "Bank near " + (location.atFarmingGuild() ? Location.FARMING_GUILD.getDisplayName()
+					: location.getDisplayName());
 	}
 
 	/** e.g. "Ring of dueling to the Castle Wars bank chest" or "Bank near Gnome Stronghold". */

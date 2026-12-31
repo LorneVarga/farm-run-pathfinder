@@ -156,6 +156,9 @@ public final class TravelTimes
 		extra(TravelMethod.DIGSITE_PENDANT_UNDERWATER, 35);
 		tiles(TravelMethod.QUETZAL_COLOSSAL_WYRM, 38);
 		tiles(TravelMethod.TAI_BWO_WANNAI_TELEPORT, 35);
+		// Brimhaven house portal to the calquat, walk-grid 2026-12-27; CKR is 107
+		tiles(TravelMethod.HOUSE_PORTAL_TAI_BWO, 72);
+		tiles(TravelMethod.CONSTRUCTION_CAPE_TAI_BWO, 72);
 		tiles(TravelMethod.FAIRY_RING_CKR, 107);
 		tiles(TravelMethod.GLORY_TAI_BWO_WANNAI, 228);
 		// Great Conch: CJQ to the calquat, estimate (the 50 Agility rocks aren't on Shortest Path's map)
@@ -200,7 +203,7 @@ public final class TravelTimes
 	public static final double BALLOON = 4.5;
 	/** Walking out of the house to its portal, or into it from outside. */
 	public static final double HOUSE_DOOR = 5.0;
-	/** Walking from the house's arrival point to the nexus, jewellery box, fairy ring or spirit tree. */
+	/** Walking from the house's arrival point to the nexus, jewellery box, mounted pendant, fairy ring or spirit tree. */
 	public static final double HOUSE_WALK = 2.0;
 	/**
 	 * Every leg but a walk between neighbouring stops: finishing the last patch, opening the menu or spellbook,
@@ -241,16 +244,19 @@ public final class TravelTimes
 		walk(Location.BRIMHAVEN, Location.TAI_BWO_WANNAI, 107);
 		walk(Location.DRAYNOR_MANOR, Location.FALADOR_FARM, 44);
 		walk(Location.AUBURNVALE, Location.NEMUS_RETREAT, 134);
+		walk(Location.FARMING_GUILD, Location.HESPORI, 40);
 
 		// From the stop's nearest patch to the tree, measured (Shortest Path's map and tree tiles)
 		SPIRIT_TREE_WALK.put(Location.GNOME_STRONGHOLD, 11);
 		// The village tree is inside the maze: back in past Elkoy (estimate; the maze walk isn't the way in)
 		SPIRIT_TREE_WALK.put(Location.TREE_GNOME_VILLAGE, 60);
 		SPIRIT_TREE_WALK.put(Location.FARMING_GUILD, 2);
+		SPIRIT_TREE_WALK.put(Location.HESPORI, 42);
 		SPIRIT_TREE_WALK.put(Location.BRIMHAVEN, 32);
 		SPIRIT_TREE_WALK.put(Location.FALADOR_FARM, 53);
 		SPIRIT_TREE_WALK.put(Location.VARROCK, 81);
 		PLANTED_SPIRIT_TREES.put(Location.FARMING_GUILD, Unlock.SPIRIT_TREE_FARMING_GUILD);
+		PLANTED_SPIRIT_TREES.put(Location.HESPORI, Unlock.SPIRIT_TREE_FARMING_GUILD);
 		PLANTED_SPIRIT_TREES.put(Location.BRIMHAVEN, Unlock.SPIRIT_TREE_BRIMHAVEN);
 		PLANTED_SPIRIT_TREES.put(Location.FALADOR_FARM, Unlock.SPIRIT_TREE_PORT_SARIM);
 
@@ -274,6 +280,7 @@ public final class TravelTimes
 		BANK_TILES.put(Location.GNOME_STRONGHOLD, 10);
 		// Bank chest by the fruit tree
 		BANK_TILES.put(Location.FARMING_GUILD, 52);
+		BANK_TILES.put(Location.HESPORI, 60);
 		// The bank buffalo on the east side of the camp
 		BANK_TILES.put(Location.NEMUS_RETREAT, 25);
 		BANK_TILES.put(Location.CATHERBY, 54);
@@ -301,6 +308,7 @@ public final class TravelTimes
 		BANK_POINTS.put(Location.LLETYA, new WorldPoint(2352, 3162, 0));
 		BANK_POINTS.put(Location.PORT_PHASMATYS, new WorldPoint(3687, 3466, 0));
 		BANK_POINTS.put(Location.FARMING_GUILD, new WorldPoint(1248, 3758, 0));
+		BANK_POINTS.put(Location.HESPORI, new WorldPoint(1248, 3758, 0));
 		BANK_POINTS.put(Location.NEMUS_RETREAT, new WorldPoint(1387, 3309, 0));
 		BANK_POINTS.put(Location.CIVITAS_ILLA_FORTIS, new WorldPoint(1542, 3040, 0));
 		BANK_POINTS.put(Location.SEERS_VILLAGE_HOPS, new WorldPoint(2724, 3493, 0));
@@ -363,7 +371,7 @@ public final class TravelTimes
 		Integer tiles = null;
 		for (Map.Entry<TravelMethod, Integer> e : TILES.entrySet())
 		{
-			if (e.getKey().getKind() == TravelKind.FAIRY_RING && e.getKey().getDestination() == location)
+			if (e.getKey().getKind() == TravelKind.FAIRY_RING && e.getKey().getDestination() == location.travelHub())
 			{
 				tiles = tiles == null ? e.getValue() : Math.min(tiles, e.getValue());
 			}
@@ -393,10 +401,26 @@ public final class TravelTimes
 		EXTRA_SECONDS.put(method, seconds);
 	}
 
+	/** Extra walk from the Farming Guild's patches down to the Hespori cave (estimate). */
+	public static final int HESPORI_CAVE_TILES = 40;
+	/** Ladder into the Hespori cave. */
+	public static final double HESPORI_CAVE_SECONDS = 3;
+
 	/** Measured tiles from landing to the patch, or null if not measured. */
 	public static Integer tiles(TravelMethod method)
 	{
 		return TILES.get(method);
+	}
+
+	/** Landing walk for this stop: guild methods plus the cave when the stop is Hespori. */
+	public static Integer tiles(TravelMethod method, Location to)
+	{
+		final Integer tiles = TILES.get(method);
+		if (tiles == null)
+		{
+			return null;
+		}
+		return to == Location.HESPORI ? tiles + HESPORI_CAVE_TILES : tiles;
 	}
 
 	/** Seconds on top of walking for rides and the like (0 if none). */

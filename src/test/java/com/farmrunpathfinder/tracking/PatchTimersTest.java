@@ -55,8 +55,28 @@ public class PatchTimersTest
 		assertEquals(Patch.VARROCK_TREE, groups.get(0).getRows().get(0).getPatch());
 		assertTrue(groups.get(0).getRows().get(0).isDue());
 		assertEquals("check health", groups.get(0).getRows().get(0).getState());
+		assertTrue(groups.get(0).getCompact().endsWith("due"));
 		assertEquals("Falador Park", PatchTimers.groups(config, AccessSnapshot.UNKNOWN, p -> null, NOW)
 			.get(0).getRows().stream().filter(r -> r.getPatch() == Patch.FALADOR_TREE).findFirst().get().getName());
+	}
+
+	@Test
+	public void compactShowsTheSoonestTimeWhenNoneAreDue()
+	{
+		final RunConfig config = new RunConfig().sanitise();
+		config.setEnabledTypes(EnumSet.of(PatchType.HERB));
+		final Map<Patch, PatchPrediction> live = new HashMap<>();
+		for (Patch patch : Patch.values())
+		{
+			if (patch.getType() == PatchType.HERB)
+			{
+				live.put(patch, growing(patch, Crop.RANARR, patch == Patch.CATHERBY_HERB ? 1800 : 7200));
+			}
+		}
+		final List<PatchTimers.Group> groups = PatchTimers.groups(config, AccessSnapshot.UNKNOWN, live::get, NOW);
+		assertEquals(1, groups.size());
+		assertEquals(0, groups.get(0).getDue());
+		assertEquals("30m", groups.get(0).getCompact());
 	}
 
 	@Test

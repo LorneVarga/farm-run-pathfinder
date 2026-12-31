@@ -261,7 +261,7 @@ public class AccessChecker
 		{
 			if (config.getEnabledTypes().contains(patch.getType()) && !config.getDisabledPatches().contains(patch))
 			{
-				locations.add(patch.getLocation());
+				locations.add(patch.getLocation().travelHub());
 				addUnlocks(patch.getRequirements(), needed);
 				if (patch.getDiseaseFreeRequirement() != null)
 				{

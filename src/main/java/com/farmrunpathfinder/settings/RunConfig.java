@@ -43,6 +43,8 @@ public class RunConfig
 	private boolean useBackupCrops = false;
 	/** 2nd and 3rd choice per run type, in order. */
 	private Map<PatchType, List<Crop>> backupCrops = new EnumMap<>(PatchType.class);
+	/** Anima seeds in plant order: the first the player has seeds for is planted. */
+	private List<Crop> animaPriority = defaultAnimaPriority();
 	/** Use {@link #diseaseFreeHerbs}; when off the list is kept but ignored. */
 	private boolean prioritiseDiseaseFreeHerbs = false;
 	/**
@@ -166,6 +168,7 @@ public class RunConfig
 		crops.entrySet().removeIf(e -> e.getValue().getType() != e.getKey());
 		backupCrops = cleanMap(backupCrops, PatchType.class);
 		backupCrops.replaceAll((type, list) -> cleanBackups(type, list));
+		animaPriority = cleanAnimaPriority(animaPriority);
 		diseaseFreeHerbs = cleanSet(diseaseFreeHerbs, Crop.class, EnumSet.noneOf(Crop.class));
 		diseaseFreeHerbs.removeIf(c -> c.getType() != PatchType.HERB);
 		protectionOverrides = cleanMap(protectionOverrides, Patch.class);
@@ -237,6 +240,10 @@ public class RunConfig
 	 */
 	public Crop cropFor(PatchType type, int farmingLevel)
 	{
+		if (type == PatchType.ANIMA)
+		{
+			return animaPriority.get(0);
+		}
 		final Crop chosen = crops.get(type);
 		if (chosen != null)
 		{
@@ -260,6 +267,17 @@ public class RunConfig
 	public List<Crop> cropChoices(PatchType type, int farmingLevel)
 	{
 		final List<Crop> choices = new ArrayList<>();
+		if (type == PatchType.ANIMA)
+		{
+			for (Crop crop : animaPriority)
+			{
+				if (crop.getFarmingLevel() <= farmingLevel)
+				{
+					choices.add(crop);
+				}
+			}
+			return choices;
+		}
 		choices.add(cropFor(type, farmingLevel));
 		if (useBackupCrops)
 		{
@@ -313,6 +331,8 @@ public class RunConfig
 		map.put(PatchType.BELLADONNA, Compost.ULTRACOMPOST);
 		map.put(PatchType.MUSHROOM, Compost.ULTRACOMPOST);
 		map.put(PatchType.CACTUS, Compost.ULTRACOMPOST);
+		map.put(PatchType.HESPORI, Compost.NONE);
+		map.put(PatchType.ANIMA, Compost.NONE);
 		return map;
 	}
 
@@ -327,6 +347,38 @@ public class RunConfig
 			}
 		}
 		return types;
+	}
+
+	public static List<Crop> defaultAnimaPriority()
+	{
+		final List<Crop> order = new ArrayList<>();
+		order.add(Crop.ATTAS);
+		order.add(Crop.KRONOS);
+		order.add(Crop.IASOR);
+		return order;
+	}
+
+	private static List<Crop> cleanAnimaPriority(List<Crop> list)
+	{
+		final List<Crop> clean = new ArrayList<>();
+		if (list != null)
+		{
+			for (Crop crop : list)
+			{
+				if (crop != null && crop.getType() == PatchType.ANIMA && !clean.contains(crop))
+				{
+					clean.add(crop);
+				}
+			}
+		}
+		for (Crop crop : defaultAnimaPriority())
+		{
+			if (!clean.contains(crop))
+			{
+				clean.add(crop);
+			}
+		}
+		return clean;
 	}
 
 	private static List<Crop> cleanBackups(PatchType type, List<Crop> list)

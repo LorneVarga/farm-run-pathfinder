@@ -18,6 +18,7 @@ public enum Location
 	TAVERLEY("Taverley"),
 	GNOME_STRONGHOLD("Gnome Stronghold"),
 	FARMING_GUILD("Farming Guild"),
+	HESPORI("Hespori"),
 	NEMUS_RETREAT("Nemus Retreat"),
 	TREE_GNOME_VILLAGE("Tree Gnome Village"),
 	// Herb patch (north farm) and fruit tree (east beach) treated as one stop.
@@ -55,6 +56,18 @@ public enum Location
 	Location(String displayName)
 	{
 		this.displayName = displayName;
+	}
+
+	/** Farming Guild methods also reach Hespori. */
+	public Location travelHub()
+	{
+		return this == HESPORI ? FARMING_GUILD : this;
+	}
+
+	/** The Farming Guild stop, or Hespori which is in the same guild. */
+	public boolean atFarmingGuild()
+	{
+		return this == FARMING_GUILD || this == HESPORI;
 	}
 
 	public List<Patch> getPatches()

@@ -347,7 +347,27 @@ public enum Patch
 		NpcID.FARMING_GARDENER_CACTUS, "Ayesha"),
 	FARMING_GUILD_CACTUS(Location.FARMING_GUILD, PatchType.CACTUS, 4922, farmingGuildRegions(),
 		VarbitID.FARMING_TRANSMIT_F, NpcID.FARMING_GARDENER_FARMGUILD_T1, "Alan",
-		Requirement.skill(Skill.FARMING, 45));
+		Requirement.skill(Skill.FARMING, 45)),
+
+	// Hespori cave (RuneLite FarmingWorld): region 5021, no gardener on the patch
+	FARMING_GUILD_HESPORI(Location.HESPORI, PatchType.HESPORI, 5021, regions(),
+		VarbitID.FARMING_TRANSMIT_J, Requirement.skill(Skill.FARMING, 65))
+	{
+		@Override
+		public boolean isAlwaysDiseaseFree()
+		{
+			return true;
+		}
+	},
+	FARMING_GUILD_ANIMA(Location.HESPORI, PatchType.ANIMA, 4922, farmingGuildRegions(),
+		VarbitID.FARMING_TRANSMIT_M, Requirement.skill(Skill.FARMING, 76))
+	{
+		@Override
+		public boolean isAlwaysDiseaseFree()
+		{
+			return true;
+		}
+	};
 
 	private final Location location;
 	private final PatchType type;

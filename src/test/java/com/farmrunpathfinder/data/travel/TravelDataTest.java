@@ -25,7 +25,7 @@ public class TravelDataTest
 				boolean found = false;
 				for (TravelMethod method : TravelMethod.values())
 				{
-					found |= method.getDestination() == location && method.isPrimaryFor(patch.getType());
+					found |= method.getDestination() == location.travelHub() && method.isPrimaryFor(patch.getType());
 				}
 				assertTrue("no primary method for " + patch, found);
 			}
@@ -38,9 +38,16 @@ public class TravelDataTest
 		for (TravelMethod method : TravelMethod.values())
 		{
 			final Set<PatchType> types = EnumSet.noneOf(PatchType.class);
-			for (Patch patch : method.getDestination().getPatches())
+			for (Location location : Location.values())
 			{
-				types.add(patch.getType());
+				if (location.travelHub() != method.getDestination())
+				{
+					continue;
+				}
+				for (Patch patch : location.getPatches())
+				{
+					types.add(patch.getType());
+				}
 			}
 			assertTrue(method.name(), types.containsAll(method.getPrimaryFor()));
 		}
@@ -80,6 +87,10 @@ public class TravelDataTest
 			if (method.getJewelleryBox() != null)
 			{
 				assertEquals(name, TravelKind.JEWELLERY, method.getKind());
+			}
+			if (method.isMountedDigsite())
+			{
+				assertEquals(name, TravelItem.DIGSITE_PENDANT, method.getItem());
 			}
 			if (method.getKind() == TravelKind.HOUSE_PORTAL)
 			{

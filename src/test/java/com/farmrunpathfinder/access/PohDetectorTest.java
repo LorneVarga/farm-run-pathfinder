@@ -22,6 +22,10 @@ public class PohDetectorTest
 		assertEquals(PoolTier.ORNATE_REJUVENATION, PohDetector.poolFor(ObjectID.POH_POOL_REGENERATION));
 		assertNull(PohDetector.jewelleryBoxFor(ObjectID.POH_FAIRY_RING));
 		assertNull(PohDetector.poolFor(ObjectID.POH_JEWELLERY_BOX_2));
+		assertTrue(PohDetector.mountedDigsitePendant(33420));
+		assertTrue(PohDetector.mountedDigsitePendant(33417));
+		assertFalse(PohDetector.mountedDigsitePendant(33419));
+		assertFalse(PohDetector.mountedDigsitePendant(33352));
 	}
 
 	@Test
@@ -56,6 +60,12 @@ public class PohDetectorTest
 		detector.onHouseLoading();
 		detector.onSceneLoading(true);
 		detector.onObjectSpawned(ObjectID.POH_FAIRY_RING);
+		assertTrue(detector.hasFound());
+
+		detector.reset();
+		detector.onHouseLoading();
+		detector.onSceneLoading(true);
+		detector.onObjectSpawned(33420);
 		assertTrue(detector.hasFound());
 
 		// Leaving: the next scene isn't an instance

@@ -26,7 +26,9 @@ public enum PatchType
 	BELLADONNA("Belladonna", "Belladonna", false, false),
 	MUSHROOM("Mushroom", "Mushrooms", false, false),
 	// Planted with a dibber (isHealthChecked stays false so Crop.isSeed is true); grown cacti still need Check-health
-	CACTUS("Cactus", "Cacti", true, false);
+	CACTUS("Cactus", "Cacti", true, false),
+	HESPORI("Hespori", "Hespori", false, false),
+	ANIMA("Anima", "Anima", false, false);
 
 	private final String displayName;
 	private final String pluralName;

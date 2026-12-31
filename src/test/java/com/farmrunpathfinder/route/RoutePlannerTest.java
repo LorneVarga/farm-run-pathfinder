@@ -16,6 +16,7 @@ import com.farmrunpathfinder.data.travel.FairyRingAccess;
 import com.farmrunpathfinder.data.travel.TravelItem;
 import com.farmrunpathfinder.data.travel.TravelMethod;
 import com.farmrunpathfinder.data.travel.TravelTimes;
+import com.farmrunpathfinder.run.RunTimings;
 import com.farmrunpathfinder.settings.PohSetup;
 import com.farmrunpathfinder.settings.RouteMode;
 import com.farmrunpathfinder.settings.RunConfig;
@@ -206,6 +207,27 @@ public class RoutePlannerTest
 		config.setPreferWalking(false);
 		final Route fastest = RoutePlanner.plan(patches, config, AccessSnapshot.UNKNOWN, Holdings.EMPTY, new PohSetup());
 		assertEquals(Departure.DIRECT, fastest.getStops().get(2).getDeparture());
+	}
+
+	@Test
+	public void maxCapeTeleportsFaladorParkToTaverley()
+	{
+		final RunConfig config = new RunConfig().sanitise();
+		final Map<Skill, Integer> levels = new EnumMap<>(Skill.class);
+		for (Skill skill : AccessSnapshot.REAL_SKILLS)
+		{
+			levels.put(skill, 99);
+		}
+		final AccessSnapshot maxed = new AccessSnapshot(true, Collections.emptyMap(), levels, Collections.emptySet(),
+			Collections.emptySet(), null);
+		final LearnedTimes walked = RunTimings.learned(Arrays.asList(
+			new RunTimings.Leg("TAVERLEY", null, "WALK", 21, 1, "FALADOR_PARK"),
+			new RunTimings.Leg("TAVERLEY", null, "WALK", 22, 2, "FALADOR_PARK"),
+			new RunTimings.Leg("TAVERLEY", null, "WALK", 23, 3, "FALADOR_PARK")));
+		final RouteStop leg = RoutePlanner.between(Location.FALADOR_PARK, Location.TAVERLEY, config, maxed,
+			bank(ItemID.SKILLCAPE_MAX, 1), new PohSetup(), walked);
+		assertEquals(TravelMethod.CONSTRUCTION_CAPE_TAVERLEY, leg.getMethod());
+		assertEquals(Departure.DIRECT, leg.getDeparture());
 	}
 
 	@Test
@@ -471,5 +493,66 @@ public class RoutePlannerTest
 			holdings, poh, LearnedTimes.NONE).getMethod());
 		assertEquals(Departure.POH_FAIRY_RING, RoutePlanner.between(null, Location.GREAT_CONCH, config, access,
 			holdings, poh, LearnedTimes.NONE).getDeparture());
+	}
+
+	@Test
+	public void taiBwoUsesBrimhavenHouseOverFairyRing()
+	{
+		final Map<Quest, QuestState> quests = new EnumMap<>(Quest.class);
+		quests.put(Quest.FAIRYTALE_II__CURE_A_QUEEN, QuestState.IN_PROGRESS);
+		final Map<Skill, Integer> levels = new EnumMap<>(Skill.class);
+		for (Skill skill : AccessSnapshot.REAL_SKILLS)
+		{
+			levels.put(skill, 99);
+		}
+		final Set<Unlock> rings = EnumSet.of(Unlock.FAIRY_RINGS);
+		final Map<Integer, Integer> bankItems = new HashMap<>();
+		bankItems.put(ItemID.SKILLCAPE_MAX, 1);
+		bankItems.put(ItemID.LUNAR_MOONCLAN_LIMINAL_STAFF, 1);
+		final Map<Holdings.Source, Map<Integer, Integer>> items = new EnumMap<>(Holdings.Source.class);
+		items.put(Holdings.Source.BANK, bankItems);
+		final Holdings maxCape = new Holdings(items, Collections.emptyMap(), Collections.emptySet(), true, false);
+		final Holdings staff = bank(ItemID.LUNAR_MOONCLAN_LIMINAL_STAFF, 1);
+		final RunConfig config = new RunConfig().sanitise();
+		final PohSetup poh = new PohSetup();
+		poh.setFairyRing(true);
+
+		final AccessSnapshot rimmington = new AccessSnapshot(true, quests, levels, Collections.emptySet(), rings,
+			HousePortal.RIMMINGTON);
+		assertEquals(TravelMethod.CONSTRUCTION_CAPE_TAI_BWO, RoutePlanner.between(null, Location.TAI_BWO_WANNAI,
+			config, rimmington, maxCape, poh, LearnedTimes.NONE).getMethod());
+
+		final AccessSnapshot brimhaven = new AccessSnapshot(true, quests, levels, Collections.emptySet(), rings,
+			HousePortal.BRIMHAVEN);
+		poh.setPortal(HousePortal.BRIMHAVEN);
+		assertEquals(TravelMethod.CONSTRUCTION_CAPE_TAI_BWO, RoutePlanner.between(null, Location.TAI_BWO_WANNAI,
+			config, brimhaven, maxCape, poh, LearnedTimes.NONE).getMethod());
+		assertEquals(TravelMethod.HOUSE_PORTAL_TAI_BWO, RoutePlanner.between(null, Location.TAI_BWO_WANNAI, config,
+			brimhaven, Holdings.EMPTY, poh, LearnedTimes.NONE).getMethod());
+		assertEquals(TravelMethod.FAIRY_RING_CKR, RoutePlanner.between(null, Location.TAI_BWO_WANNAI, config,
+			rimmington, staff, poh, LearnedTimes.NONE).getMethod());
+	}
+
+	@Test
+	public void mountedDigsitePendantReachesFossilIslandWithoutCarryingOne()
+	{
+		final RunConfig config = new RunConfig().sanitise();
+		final PohSetup mounted = new PohSetup();
+		mounted.setMountedDigsitePendant(true);
+		final RouteStop island = RoutePlanner.between(null, Location.FOSSIL_ISLAND, config, AccessSnapshot.UNKNOWN,
+			Holdings.EMPTY, mounted, LearnedTimes.NONE);
+		assertEquals(TravelMethod.DIGSITE_PENDANT_FOSSIL_ISLAND, island.getMethod());
+		assertEquals(Departure.POH_DIGSITE, island.getDeparture());
+		assertFalse(island.isNeedsSupplies());
+
+		final RouteStop seaweed = RoutePlanner.between(null, Location.FOSSIL_ISLAND_UNDERWATER, config,
+			AccessSnapshot.UNKNOWN, Holdings.EMPTY, mounted, LearnedTimes.NONE);
+		assertEquals(TravelMethod.DIGSITE_PENDANT_UNDERWATER, seaweed.getMethod());
+		assertEquals(Departure.POH_DIGSITE, seaweed.getDeparture());
+		assertFalse(seaweed.isNeedsSupplies());
+
+		final RouteStop withoutMount = RoutePlanner.between(null, Location.FOSSIL_ISLAND, config,
+			AccessSnapshot.UNKNOWN, Holdings.EMPTY, new PohSetup(), LearnedTimes.NONE);
+		assertTrue(withoutMount.isNeedsSupplies());
 	}
 }

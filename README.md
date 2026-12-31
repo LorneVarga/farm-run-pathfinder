@@ -20,7 +20,7 @@ The plugin never clicks, types or acts for you. It only shows information.
 ## Features
 
 **Run tab**
-- Patch timers for every run type, with what's due now and what's ready soon.
+- Patch timers for every run type: one line each, due or the soonest remaining time.
 - One route across every due patch, using the teleports, items and unlocks you actually have. The route starts
   at the stop nearest you on foot and can end near a bank. Choose the order: **Autopilot** (fastest, the
   default), **Meta** (the wiki's order), or your own (drag a stop to move it).
@@ -83,8 +83,8 @@ The plugin never clicks, types or acts for you. It only shows information.
 
 **Travel tab**
 - Every stop shows what **Auto (best)** picked, such as "Camelot Teleport (tablet)", and lets you choose the
-  teleport and how to use it yourself: directly, through your house's portal nexus or jewellery box, or by
-  fairy ring.
+  teleport and how to use it yourself: directly, through your house's portal nexus, jewellery box or mounted
+  digsite pendant, or by fairy ring.
 - Pick how Auto chooses: Fastest, Prefer free, Save charges, or Fewest items to bring.
 - Tablets come first; tick "Use runes instead" for any stop. Spells from another spellbook are only planned
   when your house altar or Lunar's Spellbook Swap can reach them.
@@ -100,10 +100,10 @@ The plugin never clicks, types or acts for you. It only shows information.
 </p>
 
 **Account tab**
-- Your house (portal, nexus, jewellery box, pool, altar, spirit tree, fairy ring), with an optional scan that
-  fills it in when you go home.
-- Unlocks the game doesn't show, and the storage the plugin counts from (seed vault, group storage, tool
-  leprechaun, bottomless bucket).
+- Your house (portal, nexus, jewellery box, mounted digsite pendant, pool, altar, spirit tree, fairy ring), with
+  an optional scan that fills it in when you go home.
+- Unlocks the game doesn't show, and the storage the plugin counts from (seed vault, group storage, potion
+  storage, tool leprechaun, bottomless bucket).
 
 **Settings tab**
 - Presets (e.g. "Quick herbs"), display options, and what the plugin has detected: quests, diaries, levels,
